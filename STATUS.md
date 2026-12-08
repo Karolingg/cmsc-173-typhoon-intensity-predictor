@@ -10,7 +10,7 @@ Backlog: [GitHub issues](https://github.com/Karolingg/cmsc-173-typhoon-intensity
 | Shared constants | `common.py` | Kyle (done by Karl) | Done (PR #22 merged) | |
 | Data prep | `01_prep.py` | Kyle | Done (PR #3 merged): 41,596 rows, 2,164 storms, RI 7.52% | #5, #6, #7, #8 |
 | Model comparison | `02_models.py` | Karl | Done (PR #2 merged): `results/results.csv`, `figs/pr_curve.png` | |
-| Rolling-origin check | `03_rolling.py` | Arnine | Done on `rolling` (not yet merged): `results/rolling.csv`, `figs/rolling.png`; boosting beats persistence in all 5 blocks | #14, #15 |
+| Rolling-origin check | `03_rolling.py` | Arnine | Done: `results/rolling.csv`, `figs/rolling.png`; boosting beats persistence in all 5 blocks | |
 | Results in README | `README.md` | Karl | Model comparison and rolling check done | #13 |
 | Team | | All | Error analysis written (`docs/error_analysis.md`); #17 open | #17, #18 |
 | Integration | | Kyle | Not started | #19, #20 |
