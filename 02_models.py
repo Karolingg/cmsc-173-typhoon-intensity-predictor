@@ -6,6 +6,7 @@ Writes: results/results.csv, figs/pr_curve.png
 
 import matplotlib.pyplot as plt
 import pandas as pd
+from sklearn.base import BaseEstimator
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score
@@ -41,6 +42,20 @@ def evaluate(y_true: pd.Series, scores: pd.Series) -> dict[str, float]:
     }
 
 
+def build_models() -> dict[str, BaseEstimator]:
+    return {
+        "logistic_regression": make_pipeline(
+            StandardScaler(), LogisticRegression(C=0.3, class_weight="balanced")
+        ),
+        "random_forest": RandomForestClassifier(
+            n_estimators=300, min_samples_leaf=5, class_weight="balanced", random_state=SEED
+        ),
+        "gradient_boosting": HistGradientBoostingClassifier(
+            max_iter=150, learning_rate=0.05, random_state=SEED
+        ),
+    }
+
+
 def main() -> None:
     # TODO: replace with load_samples() once common.py is filled in
     samples = pd.read_csv(SAMPLES_PATH)
@@ -53,10 +68,6 @@ def main() -> None:
 
 
 # TODO
-# 3. Three models in one dict with fixed settings, no tuning on test seasons:
-#    - logistic regression: StandardScaler + C=0.3, class_weight="balanced"
-#    - random forest: 300 trees, min_samples_leaf=5, class_weight="balanced"
-#    - gradient boosting: HistGradientBoosting, max_iter=150, learning_rate=0.05
 # 4. Fit on train, score test: ROC-AUC, PR-AUC, recall at 10% FPR; save results/results.csv
 # 5. PR curve for every model with the test base rate line; save figs/pr_curve.png
 
