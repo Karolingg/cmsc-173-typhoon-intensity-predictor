@@ -19,6 +19,7 @@ common.py          shared constants (FEATURES, TRAIN_END, SEED) and helpers
 01_prep.py         raw IBTrACS CSV -> data/samples.csv
 02_models.py       data/samples.csv -> results/results.csv, figs/pr_curve.png
 03_rolling.py      data/samples.csv -> results/rolling.csv, figs/rolling.png
+04_errors.py       data/samples.csv -> printed error analysis (docs/error_analysis.md)
 data/              raw CSV and samples.csv (git-ignored, regenerate with 01_prep.py)
 results/           small CSV tables for the slides (committed)
 figs/              PNG figures for the slides (committed)
@@ -44,9 +45,10 @@ Activate it again in every new terminal, then run the stages in order:
 python 01_prep.py
 python 02_models.py
 python 03_rolling.py
+python 04_errors.py
 ```
 
-`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run.
+`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`.
 
 ## Design
 
@@ -107,7 +109,7 @@ Gradient boosting (same settings as above) against persistence, trained on every
 | Member | Owns | Branch | Hands off | To | Used for |
 |---|---|---|---|---|---|
 | Kyle | `common.py`, `01_prep.py`, RI label, split year (`TRAIN_END`), final integration | `prep` | `data/samples.csv` (about 41,600 rows), `common.py` helpers, fresh-clone run on `main` | Karl, Arnine | Input to `02_models.py` and `03_rolling.py` |
-| Karl | `02_models.py`, results table, PR curve | `models` | `results/results.csv` (4 rows), `figs/pr_curve.png` | Arnine | Results slide |
+| Karl | `02_models.py`, `04_errors.py`, results table, PR curve, error analysis | `models` | `results/results.csv` (4 rows), `figs/pr_curve.png` | Arnine | Results slide |
 | Arnine | `03_rolling.py`, slides | `rolling` | `results/rolling.csv` (10 rows), `figs/rolling.png`, deck in `slides/` | Whole team | Rolling-check slide, presentation |
 
 ### What each hand-off contains
@@ -161,7 +163,7 @@ Gradient boosting (same settings as above) against persistence, trained on every
 
 **Deck in `slides/`** (Arnine to the team): 10 minutes covering the problem, data and split, models, results (`results.csv` table and `pr_curve.png`), rolling check (`rolling.png`), and limits and conclusion, with backup slides for statistics and Q&A.
 
-**Final integration** (Kyle to the team): from a fresh clone of `main`, `python 01_prep.py && python 02_models.py && python 03_rolling.py` regenerates `results/results.csv`, `figs/pr_curve.png`, `results/rolling.csv` and `figs/rolling.png`.
+**Final integration** (Kyle to the team): from a fresh clone of `main`, `python 01_prep.py && python 02_models.py && python 03_rolling.py` regenerates `results/results.csv`, `figs/pr_curve.png`, `results/rolling.csv` and `figs/rolling.png`, and `python 04_errors.py` prints the same numbers as `docs/error_analysis.md`.
 
 ### Kyle: data prep and integration
 
@@ -182,6 +184,7 @@ Gradient boosting (same settings as above) against persistence, trained on every
   - gradient boosting: HistGradientBoosting, 150 iterations, learning rate 0.05, early stopping off
 - Metrics for every model: ROC-AUC, PR-AUC and recall at a 10% false-alarm rate, saved to `results/results.csv`.
 - `figs/pr_curve.png`: PR curve for every model, with the test base rate labelled.
+- `04_errors.py` and `docs/error_analysis.md`: which RI cases gradient boosting misses at a 10% false-alarm rate, what the false alarms look like, and which features matter.
 
 ### Arnine: rolling-origin check and slides
 

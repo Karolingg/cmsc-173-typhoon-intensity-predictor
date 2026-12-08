@@ -12,9 +12,10 @@ Condensed from *Typhoon Project Implementation Plan.pdf*. Presentation: 10 minut
 ```
 IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/results.csv, figs/pr_curve.png -> slides
                                              \-> 03_rolling.py -> results/rolling.csv, figs/rolling.png -> slides
+                                             \-> 04_errors.py  -> printed numbers -> docs/error_analysis.md
 ```
 
-`common.py` is imported by `02_models.py` and `03_rolling.py`; `01_prep.py` will import `FEATURES` from it (#6).
+`common.py` is imported by `02_models.py`, `03_rolling.py` and `04_errors.py`; `04_errors.py` also reuses the split and models from `02_models.py`; `01_prep.py` will import `FEATURES` from it (#6).
 
 ## File contracts
 
@@ -24,6 +25,7 @@ IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/result
 | `01_prep.py` | IBTrACS WP CSV (downloads if missing) | `data/samples.csv` | main track, 6-hourly rows, per-storm shifts, exact 24 h gap, RI label | Kyle |
 | `02_models.py` | `data/samples.csv` | `results/results.csv`, `figs/pr_curve.png` | time split, 3 models plus baseline in a dict, three metrics, PR plot | Karl |
 | `03_rolling.py` | `data/samples.csv` | `results/rolling.csv`, `figs/rolling.png` | loop over cut years, boosting vs persistence, PR-AUC against base rate | Arnine |
+| `04_errors.py` | `data/samples.csv` | none (prints) | missed RI cases at 10% FPR, false alarms, permutation importance | Karl |
 
 ## Steps
 
@@ -73,7 +75,7 @@ Cut years 2000, 2004, 2008, 2012, 2016. Train on seasons up to the cut, test on 
 
 - Branches: `prep` (Kyle), `models` (Karl), `rolling` (Arnine). Merge into `main` when the stage runs end to end.
 - Agree on the `samples.csv` columns first; it is the only hand-off between stages.
-- Before the final merge, run `python 01_prep.py && python 02_models.py && python 03_rolling.py` from a fresh clone.
+- Before the final merge, run `python 01_prep.py && python 02_models.py && python 03_rolling.py && python 04_errors.py` from a fresh clone.
 
 ## Presentation (10 minutes)
 
