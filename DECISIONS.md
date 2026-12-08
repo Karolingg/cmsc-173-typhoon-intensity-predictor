@@ -53,3 +53,7 @@ The IBTrACS CSV is about 115 MB and `01_prep.py` regenerates everything in `data
 ## 13. Gradient boosting trains without early stopping
 
 scikit-learn turns early stopping on by default above 10,000 training rows, setting aside a random 10% of rows as a check set. In our runs it never stopped before 150 trees, so its only effect was discarding about 3,500 training rows, chosen row by row rather than by storm. `early_stopping=False` gives exactly the planned model (150 trees on all training seasons) and does not depend on a library default. Test scores moved both ways (PR-AUC 0.459 to 0.468, recall at 10% FPR 0.620 to 0.599), so this is not tuning. `03_rolling.py` must use the same setting (#14).
+
+## 14. The error analysis is a script in the repo
+
+The numbers in `docs/error_analysis.md` come from `04_errors.py`, so they can be rerun from a fresh clone like every other result and updated if the data changes (#17). It prints instead of writing files because its output is read once and summarised in the document. It reuses the split and models from `02_models.py`, so the analysis always matches the reported model.

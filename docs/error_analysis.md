@@ -80,4 +80,4 @@ At their own 10% false-alarm thresholds the two models give the same warning on 
 
 ## How these numbers were produced
 
-The models, settings, split and threshold are those in `02_models.py`. The breakdowns use `data/samples.csv`; the actual 24 h wind change for false alarms comes from matching each row to the same storm's row 24 h later in `samples.csv`.
+Run `python 04_errors.py` from the repo root to print every number in this document (about 15 seconds). It reuses the models, settings and split from `02_models.py`. The breakdowns use `data/samples.csv`; the actual 24 h wind change for false alarms comes from matching each row to the same storm's row 24 h later in `samples.csv`.
