@@ -96,7 +96,7 @@ TBD, filled after the scripts run.
 - `FEATURES`: the 10 feature columns above (everything except `SID`, `SEASON`, `ISO_TIME` and `RI`)
 - `TRAIN_END = 2012` and `SEED = 0`
 - `load_samples()`: returns `data/samples.csv` as a DataFrame
-- `recall_at_fpr(y_true, scores, max_fpr=0.10)`: returns recall at the highest threshold whose false-alarm rate is at most `max_fpr`
+- `recall_at_fpr(y_true, scores, max_fpr=0.10)`: returns the best recall while the false-alarm rate stays at most `max_fpr`
 
 **`results/results.csv`** (Karl to Arnine): scores on the test seasons, 2013 onward.
 
