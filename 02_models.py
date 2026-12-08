@@ -18,11 +18,21 @@ from sklearn.preprocessing import StandardScaler
 
 from common import FEATURES, SEED, TRAIN_END, load_samples, recall_at_fpr
 
-SAMPLES_PATH = "data/samples.csv"
 RESULTS_PATH = Path("results/results.csv")
+FIGURE_PATH = Path("figs/pr_curve.png")
+MAX_FPR = 0.10
 
-# TODO(#12): use FEATURES from common.py once #4 lands
-MODEL_FEATURES = ["LAT", "LON", "USA_WIND", "DIST2LAND", "dw6", "dw12", "dw24", "dlat6", "dlon6", "month"]
+DISPLAY_NAMES = {
+    "persistence": "Persistence (24 h wind change)",
+    "logistic_regression": "Logistic regression",
+    "random_forest": "Random forest",
+    "gradient_boosting": "Gradient boosting",
+}
+SERIES_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"]
+INK_PRIMARY = "#191919"
+INK_SECONDARY = "#666666"
+GRIDLINE = "#e7e7e7"
+AXIS_LINE = "#c2c2c2"
 
 
 def split_by_season(samples: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -46,8 +56,7 @@ def evaluate(y_true: pd.Series, scores: np.ndarray) -> dict[str, float]:
     return {
         "roc_auc": roc_auc_score(y_true, scores),
         "pr_auc": average_precision_score(y_true, scores),
-        # TODO(#12): recall_at_fpr(y_true, scores, 0.10) once #4 lands
-        "recall_at_10fpr": float("nan"),
+        "recall_at_10fpr": recall_at_fpr(y_true, scores, MAX_FPR),
     }
 
 
@@ -60,7 +69,7 @@ def build_models() -> dict[str, BaseEstimator]:
             n_estimators=300, min_samples_leaf=5, class_weight="balanced", random_state=SEED
         ),
         "gradient_boosting": HistGradientBoostingClassifier(
-            max_iter=150, learning_rate=0.05, random_state=SEED
+            max_iter=150, learning_rate=0.05, early_stopping=False, random_state=SEED
         ),
     }
 
@@ -68,8 +77,8 @@ def build_models() -> dict[str, BaseEstimator]:
 def score_all(train: pd.DataFrame, test: pd.DataFrame) -> dict[str, np.ndarray]:
     scores = {"persistence": persistence_scores(test).to_numpy()}
     for name, model in build_models().items():
-        model.fit(train[MODEL_FEATURES], train.RI)
-        scores[name] = model.predict_proba(test[MODEL_FEATURES])[:, 1]
+        model.fit(train[FEATURES], train.RI)
+        scores[name] = model.predict_proba(test[FEATURES])[:, 1]
     return scores
 
 
@@ -79,22 +88,66 @@ def results_table(y_true: pd.Series, scores: dict[str, np.ndarray]) -> pd.DataFr
     return table.round(3)
 
 
+def plot_pr_curves(y_true: pd.Series, scores: dict[str, np.ndarray], title: str, path: Path) -> None:
+    fig, ax = plt.subplots(figsize=(8, 5.5))
+
+    for (name, s), color in zip(scores.items(), SERIES_COLORS):
+        precision, recall, _ = precision_recall_curve(y_true, s)
+        label = f"{DISPLAY_NAMES[name]}  (PR-AUC {average_precision_score(y_true, s):.3f})"
+        ax.plot(recall, precision, drawstyle="steps-post", color=color, linewidth=2, label=label)
+
+    base_rate = y_true.mean()
+    ax.axhline(base_rate, color=INK_SECONDARY, linestyle="--", linewidth=1.5)
+    ax.annotate(
+        f"Base rate {base_rate:.1%} (no-skill floor)",
+        xy=(0, base_rate),
+        xytext=(6, 6),
+        textcoords="offset points",
+        ha="left",
+        color=INK_SECONDARY,
+        fontsize=9,
+    )
+
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.set_xlabel("Recall (share of RI cases caught)", color=INK_SECONDARY)
+    ax.set_ylabel("Precision (share of warnings that were RI)", color=INK_SECONDARY)
+    ax.set_title(title, color=INK_PRIMARY, loc="left")
+    ax.grid(color=GRIDLINE, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.tick_params(colors=INK_SECONDARY)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(AXIS_LINE)
+    legend = ax.legend(loc="upper right", frameon=False)
+    for text in legend.get_texts():
+        text.set_color(INK_PRIMARY)
+
+    fig.tight_layout()
+    path.parent.mkdir(exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
 def main() -> None:
-    # TODO(#12): replace with load_samples() once #4 lands
-    samples = pd.read_csv(SAMPLES_PATH)
+    samples = load_samples()
     train, test = split_by_season(samples)
     describe("train", train)
     describe("test", test)
 
-    table = results_table(test.RI, score_all(train, test))
+    scores = score_all(train, test)
+
+    table = results_table(test.RI, scores)
     RESULTS_PATH.parent.mkdir(exist_ok=True)
     table.to_csv(RESULTS_PATH, index=False)
     print(table.to_string(index=False))
     print(f"Saved {RESULTS_PATH}")
 
+    title = f"Precision-recall on test seasons {test.SEASON.min()}-{test.SEASON.max()}"
+    plot_pr_curves(test.RI, scores, title, FIGURE_PATH)
+    print(f"Saved {FIGURE_PATH}")
 
-# TODO
-# 5. PR curve for every model with the test base rate line; save figs/pr_curve.png
 
 if __name__ == "__main__":
     main()
