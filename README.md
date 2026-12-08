@@ -78,7 +78,21 @@ Trained on seasons 1945–2012, tested on 2013–2024 (6,077 rows from 341 storm
 
 ### Rolling-origin check (`03_rolling.py`)
 
-TBD, filled after `03_rolling.py` runs (#14, #15).
+Gradient boosting (same settings as above) against persistence, trained on every season up to each cut and tested on the next 4 seasons. The base rate is each block's RI rate, the PR-AUC of a model with no skill.
+
+| Test seasons | Test rows | Base rate | Boosting PR-AUC | Persistence PR-AUC | Boosting ROC-AUC | Persistence ROC-AUC |
+|---|---|---|---|---|---|---|
+| 2001–2004 | 2,347 | 9.2% | 0.283 | 0.216 | 0.811 | 0.778 |
+| 2005–2008 | 1,730 | 12.3% | 0.473 | 0.372 | 0.871 | 0.807 |
+| 2009–2012 | 1,819 | 7.7% | 0.418 | 0.232 | 0.850 | 0.798 |
+| 2013–2016 | 2,054 | 11.6% | 0.532 | 0.413 | 0.889 | 0.828 |
+| 2017–2020 | 2,204 | 8.5% | 0.452 | 0.248 | 0.894 | 0.829 |
+
+![PR-AUC per 4-season test block](figs/rolling.png)
+
+- Gradient boosting beats persistence in all five blocks on both metrics, so the ranking from the 2012 split is not an accident of one cut.
+- PR-AUC rises and falls with the block's RI rate, most clearly for persistence, so scores should be read against each block's own base rate rather than compared across blocks. ROC-AUC, which does not depend on the base rate, stays between 0.81 and 0.89 for boosting.
+- Boosting's lead is largest in the low-RI blocks (2009–2012 and 2017–2020, about +0.2 PR-AUC). The 2013–2016 block scores higher than the full 2013–2024 test above because it covers only 4 of those 12 seasons, and they had more RI.
 
 ## Caveats
 
