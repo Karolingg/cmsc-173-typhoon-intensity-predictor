@@ -4,7 +4,7 @@ Last updated: 2026-12-08
 
 | Stage | File | Owner | Status |
 |---|---|---|---|
-| Project structure | all | Karl | Done (branch `setup-structure`) |
+| Project structure | all | Karl | Done (merged into `main`) |
 | Shared constants | `common.py` | Kyle | Skeleton only |
 | Data prep | `01_prep.py` | Kyle | Skeleton only |
 | Model comparison | `02_models.py` | Karl | Skeleton only |
