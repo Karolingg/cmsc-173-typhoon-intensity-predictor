@@ -69,11 +69,64 @@ TBD, filled after the scripts run.
 
 ## Team and deliverables
 
-| Member | Owns | Branch | Hands off |
-|---|---|---|---|
-| Kyle | `common.py`, `01_prep.py`, label, split, final integration | `prep` | `data/samples.csv` with features and RI label |
-| Karl | `02_models.py`, results table, PR curve | `models` | `results/results.csv`, `figs/pr_curve.png` |
-| Arnine | `03_rolling.py`, slides | `rolling` | `results/rolling.csv`, `figs/rolling.png`, deck |
+| Member | Owns | Branch | Hands off | To | Used for |
+|---|---|---|---|---|---|
+| Kyle | `common.py`, `01_prep.py`, RI label, split year (`TRAIN_END`), final integration | `prep` | `data/samples.csv` (about 41,600 rows), `common.py` helpers, fresh-clone run on `main` | Karl, Arnine | Input to `02_models.py` and `03_rolling.py` |
+| Karl | `02_models.py`, results table, PR curve | `models` | `results/results.csv` (4 rows), `figs/pr_curve.png` | Arnine | Results slide |
+| Arnine | `03_rolling.py`, slides | `rolling` | `results/rolling.csv` (10 rows), `figs/rolling.png`, deck in `slides/` | Whole team | Rolling-check slide, presentation |
+
+### What each hand-off contains
+
+**`data/samples.csv`** (Kyle to Karl and Arnine): one row per storm per 6-hourly time that passes every filter. About 41,600 rows from about 2,160 storms, RI rate about 7.5%. No missing values. The 24 h-ahead helper columns are dropped before saving.
+
+| Column | Meaning |
+|---|---|
+| `SID` | IBTrACS storm ID |
+| `SEASON` | Season year, used for the split |
+| `ISO_TIME` | Record time (UTC) |
+| `LAT`, `LON` | Position (degrees) |
+| `USA_WIND` | Current JTWC maximum sustained wind (kt) |
+| `DIST2LAND` | Distance to land (km) |
+| `dw6`, `dw12`, `dw24` | Wind change over the past 6, 12 and 24 h (kt) |
+| `dlat6`, `dlon6` | Position change over the past 6 h (degrees) |
+| `month` | Month of `ISO_TIME` (1 to 12) |
+| `RI` | 1 if wind rises by 30 kt or more in the next 24 h, else 0 |
+
+**`common.py`** (Kyle to Karl and Arnine):
+- `FEATURES`: the 10 feature columns above (everything except `SID`, `SEASON`, `ISO_TIME` and `RI`)
+- `TRAIN_END = 2012` and `SEED = 0`
+- `load_samples()`: returns `data/samples.csv` as a DataFrame
+- `recall_at_fpr(y_true, scores, max_fpr=0.10)`: returns recall at the highest threshold whose false-alarm rate is at most `max_fpr`
+
+**`results/results.csv`** (Karl to Arnine): scores on the test seasons, 2013 onward.
+
+| Column | Meaning |
+|---|---|
+| `model` | `persistence`, `logistic_regression`, `random_forest` or `gradient_boosting` (one row each) |
+| `roc_auc` | ROC-AUC |
+| `pr_auc` | PR-AUC (average precision) |
+| `recall_at_10fpr` | Recall at a 10% false-alarm rate |
+| `base_rate` | Test-set RI rate, the PR-AUC floor (same on every row) |
+
+**`figs/pr_curve.png`** (Karl to Arnine): precision against recall on the test seasons, with one curve per model (all four), a dashed horizontal line at the base rate, and each model's PR-AUC in the legend.
+
+**`results/rolling.csv`** (Arnine to the team): 10 rows, one per cut year (2000, 2004, 2008, 2012, 2016) for each of `gradient_boosting` and `persistence`.
+
+| Column | Meaning |
+|---|---|
+| `cut` | Last training season |
+| `test_seasons` | The 4 test seasons, for example `2001-2004` |
+| `model` | `gradient_boosting` or `persistence` |
+| `n_test` | Number of test rows |
+| `roc_auc` | ROC-AUC |
+| `pr_auc` | PR-AUC |
+| `base_rate` | RI rate of the test block |
+
+**`figs/rolling.png`** (Arnine to the team): PR-AUC for each test block, with one line each for gradient boosting and persistence and a third line for the block's base rate.
+
+**Deck in `slides/`** (Arnine to the team): 10 minutes covering the problem, data and split, models, results (`results.csv` table and `pr_curve.png`), rolling check (`rolling.png`), and limits and conclusion, with backup slides for statistics and Q&A.
+
+**Final integration** (Kyle to the team): from a fresh clone of `main`, `python 01_prep.py && python 02_models.py && python 03_rolling.py` regenerates `results/results.csv`, `figs/pr_curve.png`, `results/rolling.csv` and `figs/rolling.png`.
 
 ### Kyle: data prep and integration
 
