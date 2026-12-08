@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-08
 
-Backlog: [GitHub issues #4 to #21](https://github.com/Karolingg/cmsc-173-typhoon-intensity-predictor/issues)
+Backlog: [GitHub issues](https://github.com/Karolingg/cmsc-173-typhoon-intensity-predictor/issues)
 
 | Stage | File | Owner | Status | Open issues |
 |---|---|---|---|---|
@@ -12,8 +12,7 @@ Backlog: [GitHub issues #4 to #21](https://github.com/Karolingg/cmsc-173-typhoon
 | Model comparison | `02_models.py` | Karl | In progress on `models` (draft PR #2): split and persistence baseline done | #9, #10, #11, #12 |
 | Rolling-origin check | `03_rolling.py` | Arnine | Skeleton only | #14, #15 |
 | Results in README | `README.md` | Karl | TBD | #13 |
-| Slides | `slides/` | Arnine | Not started | #16 |
-| Team | | All | Not started | #17, #18, #21 |
+| Team | | All | Not started | #17, #18 |
 | Integration | | Kyle | Not started | #19, #20 |
 
 ## Next
