@@ -59,7 +59,26 @@ python 03_rolling.py
 
 ## Results
 
-TBD, filled after the scripts run.
+### Model comparison (`02_models.py`)
+
+Trained on seasons 1945–2012, tested on 2013–2024 (6,077 rows from 341 storms). The test RI rate is 9.8%, which is the PR-AUC of a model with no skill.
+
+| Model | ROC-AUC | PR-AUC | Recall at 10% false-alarm rate |
+|---|---|---|---|
+| Persistence (24 h wind change) | 0.819 | 0.321 | 0.392 |
+| Logistic regression | 0.851 | 0.405 | 0.569 |
+| Random forest | 0.868 | 0.459 | 0.616 |
+| Gradient boosting | 0.875 | 0.468 | 0.599 |
+
+![Precision-recall curves on the test seasons](figs/pr_curve.png)
+
+- All three models beat persistence on every metric. At the same 10% false-alarm rate they catch 57–62% of RI cases, against 39% for persistence.
+- Random forest and gradient boosting are effectively tied: each leads on a different metric by about 0.01–0.02, and their warnings agree on 96% of test rows.
+- Gradient boosting mostly recognises RI that is already underway: recall is 79% when a storm has gained 20 kt or more in the past 24 h, but 9–12% when it has not started intensifying. Details in [`docs/error_analysis.md`](docs/error_analysis.md).
+
+### Rolling-origin check (`03_rolling.py`)
+
+TBD, filled after `03_rolling.py` runs (#14, #15).
 
 ## Caveats
 

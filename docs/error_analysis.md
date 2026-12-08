@@ -1,0 +1,83 @@
+# Error analysis (#18)
+
+Gradient boosting on the test seasons 2013–2024 (6,077 rows, 341 storms, 594 RI cases, base rate 9.8%), using the settings in `02_models.py`. The warning threshold is the one that gives a 10% false-alarm rate (score ≥ 0.144).
+
+## At a 10% false-alarm rate
+
+| | Count |
+|---|---|
+| RI cases caught | 356 of 594 (recall 59.9%) |
+| RI cases missed | 238 |
+| Warnings issued | 902, of which 356 were RI (precision 39.5%) |
+| RI storms with at least one warning during RI | 97 of 138 (70.3%) |
+
+## Which RI cases are missed
+
+**1. RI that has not started yet (the main limitation).** The model mostly catches RI that is already underway.
+
+| Wind change over the past 24 h | RI cases | Recall |
+|---|---|---|
+| ≤ 0 kt (steady or weakening) | 41 | 12.2% |
+| 1–9 kt | 45 | 8.9% |
+| 10–19 kt | 170 | 46.5% |
+| ≥ 20 kt | 338 | 79.3% |
+
+Only 33.3% of storms get a warning at their **first** RI time step, against 59.9% of all RI time steps. Caught cases had a median past-24 h change of +25 kt; missed cases +10 kt.
+
+**2. Weak systems.** Depressions below 35 kt: 36 RI cases, recall 2.8%. Storms (35–63 kt): 60.3%. Typhoons (64–99 kt): 67.7%.
+
+**3. Near land and further north.**
+
+| Group | RI cases | Recall |
+|---|---|---|
+| Within 200 km of land | 31 | 16.1% |
+| 200–499 km | 105 | 48.6% |
+| 500 km or more | 458 | 65.5% |
+| 20–30°N | 102 | 29.4% |
+| 10–20°N | 440 | 66.8% |
+
+**4. Early season.** January–May: recall 44.4% (45 cases), against 65.9% in September–October (252 cases).
+
+## What the false alarms look like
+
+Of the 546 false alarms, the actual wind 24 h later is known for 91.0%. Of those, 80.9% did intensify and 33.4% rose by 20–29 kt, just short of the 30 kt line. Only 9.1% weakened. Most false alarms were storms that did intensify, a third of them by nearly enough to count as RI; they are not random noise.
+
+## Which features matter
+
+Permutation importance on the test seasons (drop in PR-AUC when a feature is shuffled, mean of 10 repeats):
+
+| Feature | Gradient boosting | Random forest |
+|---|---|---|
+| LAT | 0.162 | 0.118 |
+| USA_WIND | 0.105 | 0.095 |
+| dw12 | 0.088 | 0.089 |
+| LON | 0.085 | 0.049 |
+| dw6 | 0.052 | 0.065 |
+| DIST2LAND | 0.031 | 0.035 |
+| dw24 | 0.022 | 0.028 |
+| month | 0.020 | 0.017 |
+| dlon6 | 0.019 | 0.017 |
+| dlat6 | 0.009 | 0.005 |
+
+Shuffled one at a time, latitude and current wind matter most. The three wind-change features are strongly correlated, so shuffling one at a time splits their credit and `dw24` looks small. Shuffled together, they cost more than any single feature: about as much as position in gradient boosting, and more than position in random forest:
+
+| Shuffled together | Gradient boosting | Random forest |
+|---|---|---|
+| `dw6`, `dw12`, `dw24` (recent wind change) | 0.214 | 0.219 |
+| `LAT`, `LON` (position) | 0.222 | 0.162 |
+
+Recent wind change and position carry most of the signal. Position likely stands in for the ocean and atmosphere conditions that best-track data does not contain.
+
+## Random forest vs gradient boosting
+
+At their own 10% false-alarm thresholds the two models give the same warning on 95.8% of test rows, and their scores correlate at 0.908. They are effectively the same model in behaviour, which matches the near-tie in `results/results.csv`.
+
+## Caveats (for the README and Q&A)
+
+1. **Best-track winds are revised after each season.** Features use the final, cleaned winds, which are better than what a forecaster has in real time, so these scores are optimistic for live use.
+2. **The RI rate differs between train and test:** 7.1% in 1945–2012 against 9.8% in 2013–2024. PR-AUC depends on the base rate, so compare it against the floor (9.8%), not across periods.
+3. **This is a 24-hour warning, not a long-range forecast.** And within 24 hours, the model mostly recognises RI already in progress: recall is 79% when the storm has gained 20 kt or more in the past day, but 9–12% when it has not started intensifying.
+
+## How these numbers were produced
+
+The models, settings, split and threshold are those in `02_models.py`. The breakdowns use `data/samples.csv`; the actual 24 h wind change for false alarms comes from matching each row to the same storm's row 24 h later in `samples.csv`.
