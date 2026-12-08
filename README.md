@@ -144,7 +144,7 @@ TBD, filled after the scripts run.
 - Three models in one dict with fixed settings, no tuning on test seasons:
   - logistic regression: StandardScaler + C=0.3, balanced class weights
   - random forest: 300 trees, min leaf 5, balanced class weights
-  - gradient boosting: HistGradientBoosting, 150 iterations, learning rate 0.05
+  - gradient boosting: HistGradientBoosting, 150 iterations, learning rate 0.05, early stopping off
 - Metrics for every model: ROC-AUC, PR-AUC and recall at a 10% false-alarm rate, saved to `results/results.csv`.
 - `figs/pr_curve.png`: PR curve for every model, with the test base rate labelled.
 

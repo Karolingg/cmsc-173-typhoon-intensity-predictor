@@ -52,7 +52,7 @@ IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/result
 | Persistence | score = dw24, no fit | Baseline to beat |
 | Logistic regression | StandardScaler + C=0.3, balanced weights | Interpretable linear model |
 | Random forest | 300 trees, min leaf 5, balanced | Non-linear, robust |
-| Gradient boosting | HistGradientBoosting, 150 iter, lr 0.05 | Strongest expected |
+| Gradient boosting | HistGradientBoosting, 150 iter, lr 0.05, early stopping off | Strongest expected |
 
 Reference run from the plan (ROC-AUC / PR-AUC): logistic 0.851 / 0.405, forest 0.868 / 0.460, boosting 0.877 / 0.465, persistence 0.819 / 0.321. Report whatever the final scripts produce, not these.
 
