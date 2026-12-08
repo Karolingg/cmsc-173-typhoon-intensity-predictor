@@ -14,7 +14,7 @@ IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/result
                                              \-> 03_rolling.py -> results/rolling.csv, figs/rolling.png -> slides
 ```
 
-`common.py` is imported by `02_models.py` and `03_rolling.py`.
+`common.py` is imported by `02_models.py` and `03_rolling.py`; `01_prep.py` will import `FEATURES` from it (#6).
 
 ## File contracts
 
