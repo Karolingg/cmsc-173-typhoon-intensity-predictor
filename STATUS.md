@@ -19,7 +19,7 @@ Backlog: [GitHub issues](https://github.com/Karolingg/cmsc-173-typhoon-intensity
 
 1. Kyle: pull `main` into `prep`, then #6, comment A on #7 (`LAST_SEASON = 2024`) and #5 in one PR.
 2. Karl: team review of `docs/error_analysis.md` (#18); finish #13 once #15 lands.
-3. Arnine: open a PR from `rolling` to close #14 and #15, then build the deck in `slides/`.
+3. Arnine: #14 and #15, using `FEATURES`, `load_samples()` and the gradient boosting settings from `02_models.py`.
 4. Team: settle #17.
 
 ## Blockers
