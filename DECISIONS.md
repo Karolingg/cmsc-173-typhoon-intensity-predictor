@@ -49,3 +49,7 @@ Numbered scripts with one input and one output each let a teammate run or fix on
 ## 12. Raw and derived data are not committed
 
 The IBTrACS CSV is about 115 MB and `01_prep.py` regenerates everything in `data/` with one command.
+
+## 13. Gradient boosting trains without early stopping
+
+scikit-learn turns early stopping on by default above 10,000 training rows, setting aside a random 10% of rows as a check set. In our runs it never stopped before 150 trees, so its only effect was discarding about 3,500 training rows, chosen row by row rather than by storm. `early_stopping=False` gives exactly the planned model (150 trees on all training seasons) and does not depend on a library default. Test scores moved both ways (PR-AUC 0.459 to 0.468, recall at 10% FPR 0.620 to 0.599), so this is not tuning. `03_rolling.py` uses the same setting.
