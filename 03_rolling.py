@@ -2,7 +2,13 @@
 
 Reads:  data/samples.csv
 Writes: results/rolling.csv, figs/rolling.png
+
+A single train/test cut (2012 in 02_models.py) could be lucky. Here the cut moves forward in
+4-season steps: train on every season up to the cut, test on the next 4 seasons. If gradient
+boosting beats persistence in every block, the ranking is not an accident of one split.
 """
+
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -11,9 +17,146 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 
 from common import FEATURES, SEED, load_samples
 
-# TODO
-# 1. Loop over cut years 2000, 2004, 2008, 2012, 2016
-# 2. Train on SEASON <= cut, test on the next 4 seasons
-# 3. Gradient boosting (same fixed settings as 02_models.py) vs persistence (dw24)
-# 4. Record cut, ROC-AUC, PR-AUC and the block's RI base rate; save results/rolling.csv
-# 5. Plot PR-AUC per block against the base rate; save figs/rolling.png
+RESULTS_PATH = Path("results/rolling.csv")
+FIGURE_PATH = Path("figs/rolling.png")
+
+CUTS = [2000, 2004, 2008, 2012, 2016]  # last training season of each block
+BLOCK_SEASONS = 4  # each test block covers the 4 seasons after the cut
+COLUMNS = ["cut", "test_seasons", "model", "n_test", "roc_auc", "pr_auc", "base_rate"]
+
+# Same display names and colours as figs/pr_curve.png, so both figures read as one set.
+DISPLAY_NAMES = {
+    "gradient_boosting": "Gradient boosting",
+    "persistence": "Persistence (24 h wind change)",
+}
+MODEL_COLORS = {"gradient_boosting": "#f2a600", "persistence": "#257de0"}
+INK_PRIMARY = "#191919"
+INK_SECONDARY = "#666666"
+GRIDLINE = "#e7e7e7"
+AXIS_LINE = "#c2c2c2"
+
+
+def split_block(samples: pd.DataFrame, cut: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Split by season, never by shuffled rows: train <= cut, test = the next 4 seasons."""
+    train = samples[samples.SEASON <= cut]
+    test = samples[(samples.SEASON > cut) & (samples.SEASON <= cut + BLOCK_SEASONS)]
+    return train, test
+
+
+def build_boosting() -> HistGradientBoostingClassifier:
+    """Fixed settings copied from 02_models.py; no tuning (DECISIONS.md 9 and 13)."""
+    return HistGradientBoostingClassifier(
+        max_iter=150, learning_rate=0.05, early_stopping=False, random_state=SEED
+    )
+
+
+def score_block(train: pd.DataFrame, test: pd.DataFrame) -> dict:
+    """Return each model's RI scores on the test block (higher score = more likely RI)."""
+    model = build_boosting()
+    model.fit(train[FEATURES], train.RI)
+    return {
+        "gradient_boosting": model.predict_proba(test[FEATURES])[:, 1],
+        # Persistence needs no fitting: the past 24 h wind change is the score.
+        "persistence": test.dw24.to_numpy(),
+    }
+
+
+def rolling_table(samples: pd.DataFrame) -> pd.DataFrame:
+    """One row per (cut, model): 5 cuts x 2 models = 10 rows."""
+    rows = []
+    for cut in CUTS:
+        train, test = split_block(samples, cut)
+        test_seasons = f"{cut + 1}-{cut + BLOCK_SEASONS}"
+        print(
+            f"cut {cut}: train {len(train)} rows (seasons {train.SEASON.min()}-{cut}), "
+            f"test {len(test)} rows ({test_seasons}), RI rate {test.RI.mean():.3f}"
+        )
+        for name, scores in score_block(train, test).items():
+            rows.append(
+                {
+                    "cut": cut,
+                    "test_seasons": test_seasons,
+                    "model": name,
+                    "n_test": len(test),
+                    "roc_auc": roc_auc_score(test.RI, scores),
+                    "pr_auc": average_precision_score(test.RI, scores),
+                    # The PR-AUC of a model with no skill equals the block's RI rate.
+                    "base_rate": test.RI.mean(),
+                }
+            )
+    return pd.DataFrame(rows, columns=COLUMNS).round(3)
+
+
+def plot_rolling(table: pd.DataFrame, path: Path) -> None:
+    """PR-AUC per test block for both models, next to the block's base rate."""
+    fig, ax = plt.subplots(figsize=(8, 5.5))
+
+    blocks = list(dict.fromkeys(table.test_seasons))  # the 5 blocks, in time order
+    x = range(len(blocks))
+
+    for name in ["gradient_boosting", "persistence"]:
+        part = table[table.model == name]
+        ax.plot(
+            x, part.pr_auc, marker="o", linewidth=2, color=MODEL_COLORS[name],
+            label=f"{DISPLAY_NAMES[name]} PR-AUC",
+        )
+        for xi, value in zip(x, part.pr_auc):
+            ax.annotate(
+                f"{value:.2f}", xy=(xi, value), xytext=(0, 8), textcoords="offset points",
+                ha="center", fontsize=9, color=INK_PRIMARY,
+            )
+
+    # Base rate is the same on both model rows of a block, so take one copy per block.
+    base = table[table.model == "persistence"].base_rate
+    ax.plot(
+        x, base, marker="s", linestyle="--", linewidth=1.5, color=INK_SECONDARY,
+        label="Block RI base rate (no-skill floor)",
+    )
+    for xi, value in zip(x, base):
+        ax.annotate(
+            f"{value:.1%}", xy=(xi, value), xytext=(0, -15), textcoords="offset points",
+            ha="center", fontsize=9, color=INK_SECONDARY,
+        )
+
+    ax.set_xticks(list(x))
+    ax.set_xticklabels(blocks)
+    ax.set_xlim(-0.4, len(blocks) - 0.6)
+    ax.set_ylim(0, 1)
+    ax.set_xlabel("Test block (seasons after each cut)", color=INK_SECONDARY, fontsize=11)
+    ax.set_ylabel("PR-AUC", color=INK_SECONDARY, fontsize=11)
+    ax.set_title(
+        "Rolling-origin check: PR-AUC per 4-season test block", color=INK_PRIMARY, loc="left",
+        fontsize=13,
+    )
+    ax.grid(axis="y", color=GRIDLINE, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.tick_params(colors=INK_SECONDARY, labelsize=10)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(AXIS_LINE)
+    legend = ax.legend(loc="upper right", frameon=False, fontsize=10)
+    for text in legend.get_texts():
+        text.set_color(INK_PRIMARY)
+
+    fig.tight_layout()
+    path.parent.mkdir(exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def main() -> None:
+    samples = load_samples()
+    table = rolling_table(samples)
+
+    RESULTS_PATH.parent.mkdir(exist_ok=True)
+    table.to_csv(RESULTS_PATH, index=False)
+    print(table.to_string(index=False))
+    print(f"Saved {RESULTS_PATH}")
+
+    plot_rolling(table, FIGURE_PATH)
+    print(f"Saved {FIGURE_PATH}")
+
+
+if __name__ == "__main__":
+    main()
