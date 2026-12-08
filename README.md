@@ -28,6 +28,8 @@ docs/              supporting documents
 
 ## How to run
 
+Requires Python 3.12 or newer, which the pinned package versions need.
+
 Set up a virtual environment once, from the repo root:
 
 ```
