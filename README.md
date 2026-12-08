@@ -58,13 +58,48 @@ TBD, filled after the scripts run.
 - The RI rate differs between the training and test seasons, which shifts the PR-AUC floor.
 - The task is a 24-hour warning, not a long-range forecast.
 
-## Team and ownership
+## Team and deliverables
 
-| Member | Owns |
-|---|---|
-| Kyle | `common.py`, `01_prep.py` |
-| Karl | `02_models.py` |
-| Arnine | `03_rolling.py`, slides |
+| Member | Owns | Branch | Hands off |
+|---|---|---|---|
+| Kyle | `common.py`, `01_prep.py`, label, split, final integration | `prep` | `data/samples.csv` with features and RI label |
+| Karl | `02_models.py`, results table, PR curve | `models` | `results/results.csv`, `figs/pr_curve.png` |
+| Arnine | `03_rolling.py`, slides | `rolling` | `results/rolling.csv`, `figs/rolling.png`, deck |
+
+### Kyle: data prep and integration
+
+- `common.py`: `FEATURES` (LAT, LON, USA_WIND, DIST2LAND, dw6, dw12, dw24, dlat6, dlon6, month), `TRAIN_END = 2012`, `SEED = 0`, `load_samples()`, `recall_at_fpr()`.
+- `01_prep.py`: download the IBTrACS WP CSV if missing, keep main-track 6-hourly rows, drop rows without `USA_WIND`, build per-storm features from past rows only, require an exact 24 h gap to the label row, keep wind below 100 kt, set RI = 1 for a rise of 30 kt or more, save `data/samples.csv`.
+- Sanity checks: about 41,600 samples from about 2,160 storms; RI rate near 7.5% overall, 7.1% in training, 9.8% in test. Confirm the 24 h gap filter removes rows where a record skips time.
+- Quick EDA: RI rate by year and month and class balance (2 sanity plots).
+- Share the `samples.csv` column list early so Karl and Arnine can start against a copy.
+- Final integration: run `python 01_prep.py && python 02_models.py && python 03_rolling.py` from a fresh clone, confirm the tables and figures regenerate, then merge into `main`.
+
+### Karl: models and metrics
+
+- `02_models.py`: split by season (train through 2012, test 2013 onward, never shuffled).
+- Persistence baseline: score = `dw24`, no fit.
+- Three models in one dict with fixed settings, no tuning on test seasons:
+  - logistic regression: StandardScaler + C=0.3, balanced class weights
+  - random forest: 300 trees, min leaf 5, balanced class weights
+  - gradient boosting: HistGradientBoosting, 150 iterations, learning rate 0.05
+- Metrics for every model: ROC-AUC, PR-AUC and recall at a 10% false-alarm rate, saved to `results/results.csv`.
+- `figs/pr_curve.png`: PR curve for every model, with the test base rate labelled.
+
+### Arnine: rolling-origin check and slides
+
+- `03_rolling.py`: cut years 2000, 2004, 2008, 2012 and 2016; train through each cut, test on the next 4 seasons.
+- Compare gradient boosting (same settings as `02_models.py`) against persistence on ROC-AUC and PR-AUC, and record each block's RI base rate in `results/rolling.csv`.
+- `figs/rolling.png`: PR-AUC per block plotted next to the block's base rate. If the score moves with the base rate, say so on the slide.
+- Fallback if time runs short: two blocks only (cuts 2008 and 2012).
+- Slides in `slides/`: a 10-minute deck (problem, data and split, models, results, rolling check, limits and conclusion), one idea per slide, statistics in backup slides for Q&A.
+
+### Everyone
+
+- Read the whole pipeline once; anyone can be asked about any stage in Q&A.
+- Error analysis: which storms the model missed, and optionally feature importance from the forest or boosting model.
+- Limits slide with the three caveats above.
+- Two timed rehearsals under 10 minutes.
 
 ## Data citation
 
