@@ -28,8 +28,17 @@ docs/              supporting documents
 
 ## How to run
 
+Set up a virtual environment once, from the repo root:
+
 ```
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+```
+
+Activate it again in every new terminal, then run the stages in order:
+
+```
 python 01_prep.py
 python 02_models.py
 python 03_rolling.py
