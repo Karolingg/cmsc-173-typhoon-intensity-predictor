@@ -91,7 +91,7 @@ def results_table(y_true: pd.Series, scores: dict[str, np.ndarray]) -> pd.DataFr
 def plot_pr_curves(y_true: pd.Series, scores: dict[str, np.ndarray], title: str, path: Path) -> None:
     fig, ax = plt.subplots(figsize=(8, 5.5))
 
-    for (name, s), color in zip(scores.items(), SERIES_COLORS):
+    for (name, s), color in zip(scores.items(), SERIES_COLORS, strict=True):
         precision, recall, _ = precision_recall_curve(y_true, s)
         label = f"{DISPLAY_NAMES[name]}  (PR-AUC {average_precision_score(y_true, s):.3f})"
         ax.plot(recall, precision, drawstyle="steps-post", color=color, linewidth=2, label=label)
