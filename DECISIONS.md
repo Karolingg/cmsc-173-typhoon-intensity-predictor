@@ -72,7 +72,7 @@ The two sanity plots (RI rate by season and by month) describe the data `01_prep
 
 ## 18. Track points outside the West Pacific are kept
 
-The IBTrACS West Pacific file holds the full track of every storm that was ever in the basin. About 1,500 samples (3.7%) lie in other basins, where `USA_WIND` comes from other US agencies (mostly NHC East Pacific) rather than JTWC West Pacific. They are kept, as in the plan: they belong to West Pacific storms, they are a small share, and removing them would mean rerunning every stage. Listed in the README caveats (#17).
+The IBTrACS West Pacific file holds the full track of every storm that was ever in the basin. About 1,500 samples (3.7%) take `USA_WIND` from a US agency other than JTWC West Pacific (mostly NHC East Pacific); 1,346 of them (3.2%) lie outside the West Pacific basin. They are kept, as in the plan: they belong to West Pacific storms, they are a small share, and removing them would mean rerunning every stage. Listed in the README caveats (#17).
 
 ## 19. The past-window gap fix is not applied
 

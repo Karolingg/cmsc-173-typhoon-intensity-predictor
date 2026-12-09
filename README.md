@@ -104,7 +104,7 @@ Gradient boosting (same settings as above) against persistence, trained on every
 - The RI rate differs between the training and test seasons (7.1% against 9.8%), which shifts the PR-AUC floor.
 - The task is a 24-hour warning, not a long-range forecast. Within those 24 hours, gradient boosting mostly recognises RI that is already underway: recall is 79% after a gain of 20 kt or more in the past 24 h but 9-12% before intensification starts, and only 33% of RI storms are warned at their first RI time step ([`docs/error_analysis.md`](docs/error_analysis.md)).
 - Samples include non-tropical storm stages (12% of rows, RI rate 0-1.6%). They are easy negatives that make ROC-AUC look slightly better.
-- About 3.7% of samples lie outside the West Pacific basin, where the wind comes from other US agencies rather than JTWC West Pacific.
+- About 3.7% of samples take their wind from a US agency other than JTWC West Pacific, mostly points where the storm was outside the West Pacific basin (3.2% of samples).
 - In 40 samples (0.1%, none of them RI) a gap in the record makes the past wind changes cover a longer window than their names, e.g. `dw24` spans 36-60 h.
 
 Decisions behind the last three points: `DECISIONS.md` entries 17-19.
