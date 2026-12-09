@@ -8,7 +8,7 @@ Backlog: [GitHub issues](https://github.com/Karolingg/cmsc-173-typhoon-intensity
 |---|---|---|---|---|
 | Project structure | all | Karl | Done | |
 | Shared constants | `common.py` | Kyle (done by Karl) | Done (PR #22) | |
-| Data prep | `01_prep.py` | Kyle | Done (PR #3): 41,596 rows, 2,164 storms, RI 7.52% | #5, #6, #7, #8, #27 |
+| Data prep | `01_prep.py` | Kyle | Done (PR #3): 41,596 rows, 2,164 storms, RI 7.52%; #7 added the `DIST2LAND` guard, the train/test check and trimmed comments, output unchanged | #5, #6, #8, #27 |
 | Model comparison | `02_models.py` | Karl | Done (PR #2): `results/results.csv`, `figs/pr_curve.png` | |
 | Rolling-origin check | `03_rolling.py` | Arnine | Done (PR #24): `results/rolling.csv`, `figs/rolling.png`; boosting beats persistence in all 5 blocks | |
 | Error analysis | `04_errors.py` | Karl | Done (PR #26): prints the numbers in `docs/error_analysis.md`; README caveats updated | #18 |

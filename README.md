@@ -173,7 +173,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 ### Kyle: data prep and integration
 
 - `common.py`: `FEATURES` (LAT, LON, USA_WIND, DIST2LAND, dw6, dw12, dw24, dlat6, dlon6, month), `TRAIN_END = 2012`, `SEED = 0`, `load_samples()`, `recall_at_fpr()`.
-- `01_prep.py`: download the IBTrACS WP CSV if missing, keep main-track 6-hourly rows, drop rows without `USA_WIND`, build per-storm features from past rows only, require an exact 24 h gap to the label row, keep wind below 100 kt, set RI = 1 for a rise of 30 kt or more, save `data/samples.csv`.
+- `01_prep.py`: download the IBTrACS WP CSV if missing, keep main-track 6-hourly rows, drop rows without `USA_WIND` or `DIST2LAND`, build per-storm features from past rows only, require an exact 24 h gap to the label row, keep wind below 100 kt, set RI = 1 for a rise of 30 kt or more, save `data/samples.csv`.
 - Sanity checks: about 41,600 samples from about 2,160 storms; RI rate near 7.5% overall, 7.1% in training, 9.8% in test. Confirm the 24 h gap filter removes rows where a record skips time.
 - Quick EDA in `01_prep.py`: RI rate by season and by month and class balance (2 sanity plots saved to `figs/`).
 - Share the `samples.csv` column list early so Karl and Arnine can start against a copy.
