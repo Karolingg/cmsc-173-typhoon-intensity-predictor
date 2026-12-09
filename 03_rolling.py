@@ -8,20 +8,21 @@ A single train/test cut (2012 in 02_models.py) could be lucky. Here the cut move
 boosting beats persistence in every block, the ranking is not an accident of one split.
 """
 
+import importlib.util
 from pathlib import Path
+from types import ModuleType
 
 import matplotlib.pyplot as plt
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import average_precision_score, roc_auc_score
 
-from common import FEATURES, SEED, load_samples
+from common import FEATURES, load_samples
 
 RESULTS_PATH = Path("results/rolling.csv")
 FIGURE_PATH = Path("figs/rolling.png")
 
-CUTS = [2000, 2004, 2008, 2012, 2016]  # last training season of each block
-BLOCK_SEASONS = 4  # each test block covers the 4 seasons after the cut
+CUTS = [2000, 2004, 2008, 2012, 2016]
+BLOCK_SEASONS = 4
 COLUMNS = ["cut", "test_seasons", "model", "n_test", "roc_auc", "pr_auc", "base_rate"]
 
 # Same display names and colours as figs/pr_curve.png, so both figures read as one set.
@@ -43,26 +44,31 @@ def split_block(samples: pd.DataFrame, cut: int) -> tuple[pd.DataFrame, pd.DataF
     return train, test
 
 
-def build_boosting() -> HistGradientBoostingClassifier:
-    """Fixed settings copied from 02_models.py; no tuning (DECISIONS.md 9 and 13)."""
-    return HistGradientBoostingClassifier(
-        max_iter=150, learning_rate=0.05, early_stopping=False, random_state=SEED
-    )
+def load_models_stage() -> ModuleType:
+    """Load 02_models.py so the boosting settings live in one place (DECISIONS.md 9 and 13).
+
+    importlib is needed because a module name cannot start with a digit.
+    """
+    path = Path(__file__).with_name("02_models.py")
+    spec = importlib.util.spec_from_file_location("models_stage", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-def score_block(train: pd.DataFrame, test: pd.DataFrame) -> dict:
+def score_block(models_stage: ModuleType, train: pd.DataFrame, test: pd.DataFrame) -> dict:
     """Return each model's RI scores on the test block (higher score = more likely RI)."""
-    model = build_boosting()
+    model = models_stage.build_models()["gradient_boosting"]
     model.fit(train[FEATURES], train.RI)
     return {
         "gradient_boosting": model.predict_proba(test[FEATURES])[:, 1],
-        # Persistence needs no fitting: the past 24 h wind change is the score.
         "persistence": test.dw24.to_numpy(),
     }
 
 
 def rolling_table(samples: pd.DataFrame) -> pd.DataFrame:
     """One row per (cut, model): 5 cuts x 2 models = 10 rows."""
+    models_stage = load_models_stage()
     rows = []
     for cut in CUTS:
         train, test = split_block(samples, cut)
@@ -71,7 +77,7 @@ def rolling_table(samples: pd.DataFrame) -> pd.DataFrame:
             f"cut {cut}: train {len(train)} rows (seasons {train.SEASON.min()}-{cut}), "
             f"test {len(test)} rows ({test_seasons}), RI rate {test.RI.mean():.3f}"
         )
-        for name, scores in score_block(train, test).items():
+        for name, scores in score_block(models_stage, train, test).items():
             rows.append(
                 {
                     "cut": cut,
@@ -80,7 +86,6 @@ def rolling_table(samples: pd.DataFrame) -> pd.DataFrame:
                     "n_test": len(test),
                     "roc_auc": roc_auc_score(test.RI, scores),
                     "pr_auc": average_precision_score(test.RI, scores),
-                    # The PR-AUC of a model with no skill equals the block's RI rate.
                     "base_rate": test.RI.mean(),
                 }
             )
@@ -91,7 +96,7 @@ def plot_rolling(table: pd.DataFrame, path: Path) -> None:
     """PR-AUC per test block for both models, next to the block's base rate."""
     fig, ax = plt.subplots(figsize=(8, 5.5))
 
-    blocks = list(dict.fromkeys(table.test_seasons))  # the 5 blocks, in time order
+    blocks = list(dict.fromkeys(table.test_seasons))
     x = range(len(blocks))
 
     for name in ["gradient_boosting", "persistence"]:
@@ -106,7 +111,6 @@ def plot_rolling(table: pd.DataFrame, path: Path) -> None:
                 ha="center", fontsize=9, color=INK_PRIMARY,
             )
 
-    # Base rate is the same on both model rows of a block, so take one copy per block.
     base = table[table.model == "persistence"].base_rate
     ax.plot(
         x, base, marker="s", linestyle="--", linewidth=1.5, color=INK_SECONDARY,
