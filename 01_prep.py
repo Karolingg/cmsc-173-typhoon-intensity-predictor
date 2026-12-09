@@ -11,6 +11,8 @@ from urllib.request import urlretrieve
 
 import pandas as pd
 
+from common import TRAIN_END
+
 DATA_DIR = Path("data")
 RAW_PATH = DATA_DIR / "ibtracs.WP.list.v04r01.csv"
 SAMPLES_PATH = DATA_DIR / "samples.csv"
@@ -24,7 +26,7 @@ RAW_COLUMNS = ["SID", "SEASON", "ISO_TIME", "LAT", "LON", "USA_WIND", "DIST2LAND
 SYNOPTIC_HOURS = (0, 6, 12, 18)  # keep a regular 6 h step, so 4 rows = 24 h
 STEPS_24H = 4
 LABEL_GAP = pd.Timedelta(hours=24)
-RI_THRESHOLD = 30  # kt gained in 24 h
+RI_THRESHOLD = 30
 WIND_CEILING = 100  # kt; stronger storms are dropped (DECISIONS.md 4)
 ISO_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
@@ -37,14 +39,15 @@ OUTPUT_COLUMNS = ["SID", "SEASON", "ISO_TIME", *FEATURE_COLUMNS, "RI"]
 
 
 def download_raw(path: Path = RAW_PATH) -> Path:
-    """Fetch the raw IBTrACS CSV once and reuse the local copy afterwards."""
     if path.exists():
         print(f"Using existing {path}")
         return path
 
     path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(".csv.part")
     print(f"Downloading {RAW_URL} -> {path} (about 115 MB)")
-    urlretrieve(RAW_URL, path)
+    urlretrieve(RAW_URL, partial)
+    partial.replace(path)
     return path
 
 
@@ -57,18 +60,17 @@ def load_raw(path: Path = RAW_PATH) -> pd.DataFrame:
         parse_dates=["ISO_TIME"],
         low_memory=False,
     )
-    # Missing JTWC wind is written as a blank field, which reads as a string.
-    raw["USA_WIND"] = pd.to_numeric(raw["USA_WIND"], errors="coerce")
+    for column in ["USA_WIND", "DIST2LAND"]:
+        raw[column] = pd.to_numeric(raw[column], errors="coerce")
     return raw
 
 
 def build_samples(raw: pd.DataFrame) -> pd.DataFrame:
-    """Filter to main-track 6-hourly rows, then add past-only features and the RI label."""
     df = raw.loc[
         raw["TRACK_TYPE"].eq("main")
         & raw["ISO_TIME"].dt.hour.isin(SYNOPTIC_HOURS)
         & raw["ISO_TIME"].dt.minute.eq(0)
-    ].dropna(subset=["USA_WIND"])
+    ].dropna(subset=["USA_WIND", "DIST2LAND"])
     df = df.sort_values(["SID", "ISO_TIME"]).reset_index(drop=True)
 
     # Per-storm shifts so no row sees another storm (DECISIONS.md 5).
@@ -79,7 +81,6 @@ def build_samples(raw: pd.DataFrame) -> pd.DataFrame:
     dw24 = df["USA_WIND"] - by_storm["USA_WIND"].shift(STEPS_24H)
     dlat6 = df["LAT"] - by_storm["LAT"].shift(1)
     dlon6 = df["LON"] - by_storm["LON"].shift(1)
-    # Only the label looks ahead: the same storm 4 rows later.
     wind_ahead = by_storm["USA_WIND"].shift(-STEPS_24H)
     time_ahead = by_storm["ISO_TIME"].shift(-STEPS_24H)
 
@@ -97,14 +98,12 @@ def build_samples(raw: pd.DataFrame) -> pd.DataFrame:
     samples["month"] = samples["ISO_TIME"].dt.month
     samples["RI"] = (wind_ahead.loc[keep] - samples["USA_WIND"]).ge(RI_THRESHOLD).astype(int)
 
-    # The first rows of every storm have no past window yet.
     samples = samples.dropna(subset=["dw6", "dw12", "dw24", "dlat6", "dlon6"])
 
     # LAT and LON come in multiples of 0.1 deg, so the 6 h offsets are too;
     # rounding drops the binary float noise that subtraction leaves behind.
     samples[["dlat6", "dlon6"]] = samples[["dlat6", "dlon6"]].round(1)
 
-    # Wind columns are whole knots; keep the saved table readable.
     for column in ["USA_WIND", "dw6", "dw12", "dw24"]:
         samples[column] = samples[column].astype(int)
 
@@ -121,6 +120,11 @@ def main() -> None:
     print(f"Rows: {len(samples):,}")
     print(f"Storms: {samples['SID'].nunique():,}")
     print(f"RI rate: {samples['RI'].mean():.2%}")
+    in_train = samples["SEASON"] <= TRAIN_END
+    print(
+        f"RI rate train / test: {samples.loc[in_train, 'RI'].mean():.2%} / "
+        f"{samples.loc[~in_train, 'RI'].mean():.2%}"
+    )
     print(f"Saved {SAMPLES_PATH}")
 
 
