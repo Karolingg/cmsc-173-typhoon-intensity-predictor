@@ -1,5 +1,8 @@
 """Stage 1: build the labelled sample table from IBTrACS West Pacific best-track data.
 
+Keeps seasons through LAST_SEASON only, so a later download cannot silently change the
+sample table (DECISIONS.md 20).
+
 Reads:  data/ibtracs.WP.list.v04r01.csv (downloaded from NOAA NCEI if missing)
 Writes: data/samples.csv, figs/eda_ri_by_season.png, figs/eda_ri_by_month.png
 
@@ -28,6 +31,10 @@ RAW_URL = (
 )
 
 RAW_COLUMNS = ["SID", "SEASON", "ISO_TIME", "LAT", "LON", "USA_WIND", "DIST2LAND", "TRACK_TYPE"]
+
+# Newest season with finalized best tracks. The downloaded file can already list later
+# seasons, so pin it here and the sample table stays the same between runs (DECISIONS.md 20).
+LAST_SEASON = 2024
 
 SYNOPTIC_HOURS = (0, 6, 12, 18)  # keep a regular 6 h step, so 4 rows = 24 h
 STEPS_24H = 4
@@ -76,8 +83,14 @@ def load_raw(path: Path = RAW_PATH) -> pd.DataFrame:
 
 
 def build_samples(raw: pd.DataFrame) -> pd.DataFrame:
+    # Provisional seasons are dropped before the row filters, so the sample table and
+    # every table built from it stay fixed while a season is still being revised.
+    in_range = raw["SEASON"].le(LAST_SEASON)
+    print(f"Dropped {int((~in_range).sum()):,} rows from seasons after {LAST_SEASON}")
+
     df = raw.loc[
-        raw["TRACK_TYPE"].eq("main")
+        in_range
+        & raw["TRACK_TYPE"].eq("main")
         & raw["ISO_TIME"].dt.hour.isin(SYNOPTIC_HOURS)
         & raw["ISO_TIME"].dt.minute.eq(0)
     ].dropna(subset=["USA_WIND", "DIST2LAND"])
@@ -242,6 +255,7 @@ def main() -> None:
 
     print(f"Rows: {len(samples):,}")
     print(f"Storms: {samples['SID'].nunique():,}")
+    print(f"Seasons: {samples['SEASON'].min()}-{samples['SEASON'].max()}")
     print(f"RI rate: {samples['RI'].mean():.2%}")
     in_train = samples["SEASON"] <= TRAIN_END
     print(
