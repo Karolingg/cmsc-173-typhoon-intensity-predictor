@@ -49,14 +49,14 @@ Permutation importance on the test seasons (drop in PR-AUC when a feature is shu
 | Feature | Gradient boosting | Random forest |
 |---|---|---|
 | LAT | 0.162 | 0.118 |
-| USA_WIND | 0.105 | 0.095 |
+| USA_WIND | 0.105 | 0.096 |
 | dw12 | 0.088 | 0.089 |
 | LON | 0.085 | 0.049 |
 | dw6 | 0.052 | 0.065 |
 | DIST2LAND | 0.031 | 0.035 |
-| dw24 | 0.022 | 0.028 |
+| dw24 | 0.022 | 0.029 |
 | month | 0.020 | 0.017 |
-| dlon6 | 0.019 | 0.017 |
+| dlon6 | 0.019 | 0.018 |
 | dlat6 | 0.009 | 0.005 |
 
 Shuffled one at a time, latitude and current wind matter most. The three wind-change features are strongly correlated, so shuffling one at a time splits their credit and `dw24` looks small. Shuffled together, they cost more than any single feature: about as much as position in gradient boosting, and more than position in random forest:
@@ -70,7 +70,7 @@ Recent wind change and position carry most of the signal. Position likely stands
 
 ## Random forest vs gradient boosting
 
-At their own 10% false-alarm thresholds the two models give the same warning on 95.8% of test rows, and their scores correlate at 0.908. They are effectively the same model in behaviour, which matches the near-tie in `results/results.csv`.
+At their own 10% false-alarm thresholds the two models give the same warning on 95.7% of test rows, and their scores correlate at 0.908. They are effectively the same model in behaviour, which matches the near-tie in `results/results.csv`.
 
 ## Caveats (for the README and Q&A)
 

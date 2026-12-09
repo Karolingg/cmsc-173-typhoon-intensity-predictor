@@ -48,13 +48,13 @@ python 03_rolling.py
 python 04_errors.py
 ```
 
-`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`.
+`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`.
 
 ## Design
 
 | Item | Choice |
 |---|---|
-| Data | NOAA IBTrACS v04r01 West Pacific, main track, 6-hourly rows, JTWC wind (`USA_WIND`) |
+| Data | NOAA IBTrACS v04r01 West Pacific, main track, 6-hourly rows, JTWC wind (`USA_WIND`), seasons through 2024 (`LAST_SEASON` in `01_prep.py`) |
 | Label | RI = 1 if wind rises by 30 kt or more over the next 24 h (exact 24 h gap, current wind below 100 kt) |
 | Features | LAT, LON, USA_WIND, DIST2LAND, wind change over 6/12/24 h, position change over 6 h, month |
 | Split | Train on seasons through 2012, test on 2013 onward; rolling-origin check over 4-season blocks |
@@ -71,7 +71,7 @@ Trained on seasons 1945–2012, tested on 2013–2024 (6,077 rows from 341 storm
 |---|---|---|---|
 | Persistence (24 h wind change) | 0.819 | 0.321 | 0.392 |
 | Logistic regression | 0.851 | 0.405 | 0.569 |
-| Random forest | 0.868 | 0.459 | 0.616 |
+| Random forest | 0.868 | 0.460 | 0.620 |
 | Gradient boosting | 0.875 | 0.468 | 0.599 |
 
 ![Precision-recall curves on the test seasons](figs/pr_curve.png)
