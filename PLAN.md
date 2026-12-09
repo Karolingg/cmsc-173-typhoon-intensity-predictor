@@ -33,7 +33,7 @@ IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/result
 |---|---|---|---|---|
 | 1 | Download data, check columns and row counts | Raw CSV loads | 30 min | Kyle |
 | 2 | Clean, build 24 h label and features | `samples.csv` (about 41,600 rows) | 2 to 3 h | Kyle |
-| 3 | Quick EDA: RI rate by year and month, class balance | 2 sanity plots | 1 h | Kyle |
+| 3 | Quick EDA in `01_prep.py`: RI rate by year and month, class balance | 2 sanity plots in `figs/` | 1 h | Kyle |
 | 4 | Time split and baselines | Baseline scores | 1 h | Karl |
 | 5 | Three-model comparison on the test period | `results.csv` | 2 h | Karl |
 | 6 | Rolling-origin validation | `rolling.png` | 2 h | Arnine |
