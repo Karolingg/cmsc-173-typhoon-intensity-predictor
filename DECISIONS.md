@@ -57,3 +57,23 @@ scikit-learn turns early stopping on by default above 10,000 training rows, sett
 ## 14. The error analysis is a script in the repo
 
 The numbers in `docs/error_analysis.md` come from `04_errors.py`, so they can be rerun from a fresh clone like every other result and updated if the data changes (#17). It prints instead of writing files because its output is read once and summarised in the document. It reuses the split and models from `02_models.py`, so the analysis always matches the reported model.
+
+## 15. No majority-class baseline row
+
+A model that always predicts "no RI" scores ROC-AUC 0.5, PR-AUC equal to the base rate and zero recall by definition, so it adds no information. The no-skill floor is already shown by the `base_rate` column in `results/results.csv` and the dashed line in `figs/pr_curve.png`. Persistence is the baseline the models have to beat (#17).
+
+## 16. The quick EDA lives in `01_prep.py`
+
+The two sanity plots (RI rate by season and by month) describe the data `01_prep.py` has just built, so they are drawn there and saved to `figs/`. No extra script, and they regenerate in the fresh-clone run (#8, #17).
+
+## 17. Non-tropical storm stages are kept
+
+12% of samples (5,048 rows) are disturbance, extratropical, mixed, subtropical or unreported stages, with RI rates of 0-1.6% against 8.5% for tropical-stage rows. They are kept, as in the plan, because warnings are issued for these systems too and filtering them would move every result away from the plan's reference run. They are easy negatives that slightly flatter ROC-AUC; this is listed in the README caveats (#17).
+
+## 18. Track points outside the West Pacific are kept
+
+The IBTrACS West Pacific file holds the full track of every storm that was ever in the basin. About 1,500 samples (3.7%) lie in other basins, where `USA_WIND` comes from other US agencies (mostly NHC East Pacific) rather than JTWC West Pacific. They are kept, as in the plan: they belong to West Pacific storms, they are a small share, and removing them would mean rerunning every stage. Listed in the README caveats (#17).
+
+## 19. The past-window gap fix is not applied
+
+Only the label requires an exact 24 h gap. In 40 samples (0.1%, 10 storms, none of them RI) a hole in the record makes the past windows longer than their names, e.g. `dw24` covers 36-60 h. Dropping them changes nothing meaningful but would change every committed number, so they are kept and listed in the README caveats (#7, #17).
