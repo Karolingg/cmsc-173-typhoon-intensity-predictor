@@ -77,3 +77,7 @@ The IBTrACS West Pacific file holds the full track of every storm that was ever 
 ## 19. The past-window gap fix is not applied
 
 Only the label requires an exact 24 h gap. In 40 samples (0.1%, 10 storms, none of them RI) a hole in the record makes the past windows longer than their names, e.g. `dw24` covers 36-60 h. Dropping them changes nothing meaningful but would change every committed number, so they are kept and listed in the README caveats (#7, #17).
+
+## 20. Rolling-origin check covers 2021-2024 and reports recall at 10% FPR
+
+The plan listed cuts 2000-2016 and compared models on ROC-AUC and PR-AUC only, which left the 2021-2024 seasons out of every rolling block and dropped the metric a forecaster reads most easily. Cut 2020 adds a sixth block, so the rolling check now covers every season in the main test period, and `recall_at_10fpr` uses the same `recall_at_fpr()` and `MAX_FPR` as `02_models.py`, so all three project metrics are reported in both stages. The model and settings are unchanged, so the first five blocks keep their ROC-AUC and PR-AUC values. Gradient boosting still beats persistence in every block on every metric (2021-2024: PR-AUC 0.414 vs 0.309, recall 0.556 vs 0.391, ROC-AUC 0.844 vs 0.796).
