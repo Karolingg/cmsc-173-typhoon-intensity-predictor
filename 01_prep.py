@@ -11,7 +11,7 @@ from urllib.request import urlretrieve
 
 import pandas as pd
 
-from common import TRAIN_END
+from common import FEATURES, TRAIN_END
 
 DATA_DIR = Path("data")
 RAW_PATH = DATA_DIR / "ibtracs.WP.list.v04r01.csv"
@@ -30,12 +30,7 @@ RI_THRESHOLD = 30
 WIND_CEILING = 100  # kt; stronger storms are dropped (DECISIONS.md 4)
 ISO_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
-# Output contract shared with common.FEATURES and 02_models.py / 03_rolling.py.
-FEATURE_COLUMNS = [
-    "LAT", "LON", "USA_WIND", "DIST2LAND",
-    "dw6", "dw12", "dw24", "dlat6", "dlon6", "month",
-]
-OUTPUT_COLUMNS = ["SID", "SEASON", "ISO_TIME", *FEATURE_COLUMNS, "RI"]
+OUTPUT_COLUMNS = ["SID", "SEASON", "ISO_TIME", *FEATURES, "RI"]
 
 
 def download_raw(path: Path = RAW_PATH) -> Path:

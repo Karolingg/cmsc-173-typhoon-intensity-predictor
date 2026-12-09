@@ -1,4 +1,4 @@
-"""Shared constants and helpers imported by 02_models.py and 03_rolling.py.
+"""Shared constants and helpers imported by 01_prep.py, 02_models.py, 03_rolling.py and 04_errors.py.
 
 FEATURES, TRAIN_END and SEED are defined only here. Change them here, never in the stage scripts.
 """

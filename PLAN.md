@@ -15,7 +15,7 @@ IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/result
                                              \-> 04_errors.py  -> printed numbers -> docs/error_analysis.md
 ```
 
-`common.py` is imported by `02_models.py`, `03_rolling.py` and `04_errors.py`; `04_errors.py` also reuses the split and models from `02_models.py`; `01_prep.py` will import `FEATURES` from it (#6).
+`common.py` is imported by `01_prep.py`, `02_models.py`, `03_rolling.py` and `04_errors.py`; `04_errors.py` also reuses the split and models from `02_models.py`; `01_prep.py` imports `FEATURES` from it.
 
 ## File contracts
 
