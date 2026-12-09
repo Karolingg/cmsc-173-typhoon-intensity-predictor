@@ -16,14 +16,16 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from sklearn.metrics import average_precision_score, roc_auc_score
 
-from common import FEATURES, load_samples
+from common import FEATURES, load_samples, recall_at_fpr
 
 RESULTS_PATH = Path("results/rolling.csv")
 FIGURE_PATH = Path("figs/rolling.png")
 
-CUTS = [2000, 2004, 2008, 2012, 2016]
+CUTS = [2000, 2004, 2008, 2012, 2016, 2020]
 BLOCK_SEASONS = 4
-COLUMNS = ["cut", "test_seasons", "model", "n_test", "roc_auc", "pr_auc", "base_rate"]
+COLUMNS = [
+    "cut", "test_seasons", "model", "n_test", "roc_auc", "pr_auc", "recall_at_10fpr", "base_rate",
+]
 
 # Same display names and colours as figs/pr_curve.png, so both figures read as one set.
 DISPLAY_NAMES = {
@@ -67,7 +69,7 @@ def score_block(models_stage: ModuleType, train: pd.DataFrame, test: pd.DataFram
 
 
 def rolling_table(samples: pd.DataFrame) -> pd.DataFrame:
-    """One row per (cut, model): 5 cuts x 2 models = 10 rows."""
+    """One row per (cut, model): 6 cuts x 2 models = 12 rows."""
     models_stage = load_models_stage()
     rows = []
     for cut in CUTS:
@@ -86,6 +88,7 @@ def rolling_table(samples: pd.DataFrame) -> pd.DataFrame:
                     "n_test": len(test),
                     "roc_auc": roc_auc_score(test.RI, scores),
                     "pr_auc": average_precision_score(test.RI, scores),
+                    "recall_at_10fpr": recall_at_fpr(test.RI, scores, models_stage.MAX_FPR),
                     "base_rate": test.RI.mean(),
                 }
             )
