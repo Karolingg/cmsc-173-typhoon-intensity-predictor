@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 Backlog: [GitHub issues](https://github.com/Karolingg/cmsc-173-typhoon-intensity-predictor/issues)
 
@@ -19,10 +19,12 @@ Backlog: [GitHub issues](https://github.com/Karolingg/cmsc-173-typhoon-intensity
 
 ## Next
 
-All code issues are closed. What remains is the presentation (not tracked as issues):
+Every issue in the original plan is closed. What remains is the presentation (not tracked as issues):
 
-1. Arnine: finish the team's Canva deck, export it as a PDF to `slides/`, and run the two timed rehearsals (PLAN.md step 8).
+1. Present from Karl's copy of the Canva deck ("Copy of CMSC 173"), and export it as a PDF to `slides/` after the talk.
 2. Everyone: prepare for the 5-minute Q&A on every stage.
+
+Post-presentation improvements are tracked in #45 (#36-#44). None of them block the talk.
 
 ## Blockers
 
