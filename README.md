@@ -84,17 +84,18 @@ Trained on seasons 1945–2012, tested on 2013–2024 (6,077 rows from 341 storm
 
 Gradient boosting (same settings as above) against persistence, trained on every season up to each cut and tested on the next 4 seasons. The base rate is each block's RI rate, the PR-AUC of a model with no skill.
 
-| Test seasons | Test rows | Base rate | Boosting PR-AUC | Persistence PR-AUC | Boosting ROC-AUC | Persistence ROC-AUC |
-|---|---|---|---|---|---|---|
-| 2001–2004 | 2,347 | 9.2% | 0.280 | 0.216 | 0.809 | 0.778 |
-| 2005–2008 | 1,730 | 12.3% | 0.463 | 0.372 | 0.871 | 0.807 |
-| 2009–2012 | 1,819 | 7.7% | 0.428 | 0.232 | 0.854 | 0.798 |
-| 2013–2016 | 2,054 | 11.6% | 0.526 | 0.413 | 0.887 | 0.828 |
-| 2017–2020 | 2,204 | 8.5% | 0.450 | 0.248 | 0.893 | 0.829 |
+| Test seasons | Test rows | Base rate | Boosting PR-AUC | Persistence PR-AUC | Boosting recall at 10% FPR | Persistence recall at 10% FPR | Boosting ROC-AUC | Persistence ROC-AUC |
+|---|---|---|---|---|---|---|---|---|
+| 2001–2004 | 2,347 | 9.2% | 0.280 | 0.216 | 0.428 | 0.312 | 0.809 | 0.778 |
+| 2005–2008 | 1,730 | 12.3% | 0.463 | 0.372 | 0.596 | 0.404 | 0.871 | 0.807 |
+| 2009–2012 | 1,819 | 7.7% | 0.428 | 0.232 | 0.643 | 0.357 | 0.854 | 0.798 |
+| 2013–2016 | 2,054 | 11.6% | 0.526 | 0.413 | 0.643 | 0.433 | 0.887 | 0.828 |
+| 2017–2020 | 2,204 | 8.5% | 0.450 | 0.248 | 0.615 | 0.342 | 0.893 | 0.829 |
+| 2021–2024 | 1,819 | 9.3% | 0.414 | 0.309 | 0.556 | 0.391 | 0.844 | 0.796 |
 
 ![PR-AUC per 4-season test block](figs/rolling.png)
 
-- Gradient boosting beats persistence in all five blocks on both metrics, so the ranking from the 2012 split is not an accident of one cut.
+- Gradient boosting beats persistence in all six blocks on all three metrics, so the ranking from the 2012 split is not an accident of one cut. At a 10% false-alarm rate it catches 43–64% of RI cases per block, against 31–43% for persistence.
 - PR-AUC rises and falls with the block's RI rate, most clearly for persistence, so scores should be read against each block's own base rate rather than compared across blocks. ROC-AUC, which does not depend on the base rate, stays between 0.81 and 0.89 for boosting.
 - Boosting's lead is largest in the low-RI blocks (2009–2012 and 2017–2020, about +0.2 PR-AUC). The 2013–2016 block scores higher than the full 2013–2024 test above because it covers only 4 of those 12 seasons, and they had more RI.
 
@@ -115,7 +116,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 |---|---|---|---|---|---|
 | Kyle | `common.py`, `01_prep.py`, RI label, split year (`TRAIN_END`), final integration | `prep` | `data/samples.csv` (about 41,600 rows), `common.py` helpers, fresh-clone run on `main` | Karl, Arnine | Input to `02_models.py` and `03_rolling.py` |
 | Karl | `02_models.py`, `04_errors.py`, results table, PR curve, error analysis | `models` | `results/results.csv` (4 rows), `figs/pr_curve.png` | Arnine | Results slide |
-| Arnine | `03_rolling.py`, slides | `rolling` | `results/rolling.csv` (10 rows), `figs/rolling.png`, deck in `slides/` | Whole team | Rolling-check slide, presentation |
+| Arnine | `03_rolling.py`, slides | `rolling` | `results/rolling.csv` (12 rows), `figs/rolling.png`, deck in `slides/` | Whole team | Rolling-check slide, presentation |
 
 ### What each hand-off contains
 
@@ -152,7 +153,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 
 **`figs/pr_curve.png`** (Karl to Arnine): precision against recall on the test seasons, with one curve per model (all four), a dashed horizontal line at the base rate, and each model's PR-AUC in the legend.
 
-**`results/rolling.csv`** (Arnine to the team): 10 rows, one per cut year (2000, 2004, 2008, 2012, 2016) for each of `gradient_boosting` and `persistence`.
+**`results/rolling.csv`** (Arnine to the team): 12 rows, one per cut year (2000, 2004, 2008, 2012, 2016, 2020) for each of `gradient_boosting` and `persistence`.
 
 | Column | Meaning |
 |---|---|
@@ -162,6 +163,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 | `n_test` | Number of test rows |
 | `roc_auc` | ROC-AUC |
 | `pr_auc` | PR-AUC |
+| `recall_at_10fpr` | Recall at a 10% false-alarm rate |
 | `base_rate` | RI rate of the test block |
 
 **`figs/rolling.png`** (Arnine to the team): PR-AUC for each test block, with one line each for gradient boosting and persistence and a third line for the block's base rate.
@@ -193,8 +195,8 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 
 ### Arnine: rolling-origin check and slides
 
-- `03_rolling.py`: cut years 2000, 2004, 2008, 2012 and 2016; train through each cut, test on the next 4 seasons.
-- Compare gradient boosting (same settings as `02_models.py`) against persistence on ROC-AUC and PR-AUC, and record each block's RI base rate in `results/rolling.csv`.
+- `03_rolling.py`: cut years 2000, 2004, 2008, 2012, 2016 and 2020; train through each cut, test on the next 4 seasons.
+- Compare gradient boosting (same settings as `02_models.py`) against persistence on ROC-AUC, PR-AUC and recall at a 10% false-alarm rate, and record each block's RI base rate in `results/rolling.csv`.
 - `figs/rolling.png`: PR-AUC per block plotted next to the block's base rate. If the score moves with the base rate, say so on the slide.
 - Fallback if time runs short: two blocks only (cuts 2008 and 2012).
 - Slides in `slides/`: a 10-minute deck (problem, data and split, models, results, rolling check, limits and conclusion), one idea per slide, statistics in backup slides for Q&A.
