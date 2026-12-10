@@ -64,7 +64,7 @@ python 07_calibration.py
 | Label | RI = 1 if wind rises by 30 kt or more over the next 24 h (exact 24 h gap, current wind below 100 kt) |
 | Features | LAT, LON, USA_WIND, DIST2LAND, wind change over 6/12/24 h, position change over 6 h, month |
 | Split | Train on seasons through 2012, test on 2013 onward; rolling-origin check over 4-season blocks |
-| Models | Logistic regression, random forest, gradient boosting; persistence baseline (24 h wind change as score) |
+| Models | Logistic regression, random forest, gradient boosting; persistence baseline (24 h wind change as score); climatology baseline (training RI rate by latitude, month and wind band) |
 | Metrics | ROC-AUC, PR-AUC (base rate is the floor), recall at a 10% false-alarm rate |
 
 ## Results
@@ -79,10 +79,12 @@ Trained on seasons 1945–2012 (35,519 rows, 1,823 storms), tested on 2013–202
 | Logistic regression | 0.851 | 0.405 | 0.569 |
 | Random forest | 0.868 | 0.459 | 0.616 |
 | Gradient boosting | 0.875 | 0.468 | 0.599 |
+| Climatology (latitude, month, wind) | 0.790 | 0.273 | 0.386 |
 
 ![Precision-recall curves on the test seasons](figs/pr_curve.png)
 
 - All three models beat persistence on every metric. At the same 10% false-alarm rate they catch 57–62% of RI cases, against 39% for persistence.
+- Climatology scores each row with the training RI rate of its 5-degree latitude band, month and wind band (`<35`, `35-63`, `64-99` kt). A cell with fewer than 40 training rows falls back to latitude and wind, then wind alone. It has real ranking skill (PR-AUC 0.273 against the 0.098 base rate) but does not beat persistence (0.321). 5,814 of 6,077 test rows use the full cell. This is not the majority-class row rejected in `DECISIONS.md` entry 15: that score never ranks, and this one does.
 - Random forest and gradient boosting are effectively tied: each leads on a different metric by about 0.01–0.02, and their warnings agree on 96% of test rows.
 - Gradient boosting mostly recognises RI that is already underway: recall is 79% when a storm has gained 20 kt or more in the past 24 h, but 9–12% when it has not started intensifying. Details in [`docs/error_analysis.md`](docs/error_analysis.md).
 
@@ -118,18 +120,18 @@ Every model's gain over persistence excludes zero on all three metrics. Random f
 
 Gradient boosting (same settings as above) against persistence, trained on every season up to each cut and tested on the next 4 seasons. The base rate is each block's RI rate, the PR-AUC of a model with no skill.
 
-| Test seasons | Test rows | Test storms | Base rate | Boosting PR-AUC | Persistence PR-AUC | Boosting recall at 10% FPR | Persistence recall at 10% FPR | Boosting ROC-AUC | Persistence ROC-AUC |
-|---|---|---|---|---|---|---|---|---|---|
-| 2001–2004 | 2,347 | 122 | 9.2% | 0.280 | 0.216 | 0.428 | 0.312 | 0.809 | 0.778 |
-| 2005–2008 | 1,730 | 105 | 12.3% | 0.463 | 0.372 | 0.596 | 0.404 | 0.871 | 0.807 |
-| 2009–2012 | 1,819 | 103 | 7.7% | 0.428 | 0.232 | 0.643 | 0.357 | 0.854 | 0.798 |
-| 2013–2016 | 2,054 | 118 | 11.6% | 0.526 | 0.413 | 0.643 | 0.433 | 0.887 | 0.828 |
-| 2017–2020 | 2,204 | 122 | 8.5% | 0.450 | 0.248 | 0.615 | 0.342 | 0.893 | 0.829 |
-| 2021–2024 | 1,819 | 101 | 9.3% | 0.414 | 0.309 | 0.556 | 0.391 | 0.844 | 0.796 |
+| Test seasons | Test rows | Test storms | Base rate | Boosting PR-AUC | Persistence PR-AUC | Climatology PR-AUC | Boosting recall at 10% FPR | Persistence recall at 10% FPR | Boosting ROC-AUC | Persistence ROC-AUC |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2001–2004 | 2,347 | 122 | 9.2% | 0.280 | 0.216 | 0.196 | 0.428 | 0.312 | 0.809 | 0.778 |
+| 2005–2008 | 1,730 | 105 | 12.3% | 0.463 | 0.372 | 0.266 | 0.596 | 0.404 | 0.871 | 0.807 |
+| 2009–2012 | 1,819 | 103 | 7.7% | 0.428 | 0.232 | 0.295 | 0.643 | 0.357 | 0.854 | 0.798 |
+| 2013–2016 | 2,054 | 118 | 11.6% | 0.526 | 0.413 | 0.312 | 0.643 | 0.433 | 0.887 | 0.828 |
+| 2017–2020 | 2,204 | 122 | 8.5% | 0.450 | 0.248 | 0.234 | 0.615 | 0.342 | 0.893 | 0.829 |
+| 2021–2024 | 1,819 | 101 | 9.3% | 0.414 | 0.309 | 0.302 | 0.556 | 0.391 | 0.844 | 0.796 |
 
 ![PR-AUC per 4-season test block](figs/rolling.png)
 
-- Gradient boosting beats persistence in all six blocks on all three metrics, so the ranking from the 2012 split is not an accident of one cut. At a 10% false-alarm rate it catches 43–64% of RI cases per block, against 31–43% for persistence.
+- Gradient boosting beats persistence and climatology in all six blocks on PR-AUC, so the ranking from the 2012 split is not an accident of one cut. At a 10% false-alarm rate it catches 43–64% of RI cases per block, against 31–43% for persistence. Climatology beats persistence on PR-AUC only in 2009–2012 (0.295 against 0.232).
 - PR-AUC rises and falls with the block's RI rate, most clearly for persistence, so scores should be read against each block's own base rate rather than compared across blocks. ROC-AUC, which does not depend on the base rate, stays between 0.81 and 0.89 for boosting.
 - Boosting's lead is largest in the low-RI blocks (2009–2012 and 2017–2020, about +0.2 PR-AUC). The 2013–2016 block scores higher than the full 2013–2024 test above because it covers only 4 of those 12 seasons, and they had more RI.
 - The same storm bootstrap, for boosting minus persistence in each block, is in `results/rolling_intervals.csv`, with train and test row and storm counts on every row. The PR-AUC gain excludes zero in all six blocks. ROC-AUC includes zero in 2001–2004 (-0.0092 to 0.0685), and recall includes zero in 2021–2024 (-0.0455 to 0.2700). Every other block gap excludes zero.
@@ -150,8 +152,8 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 | Member | Owns | Branch | Hands off | To | Used for |
 |---|---|---|---|---|---|
 | Kyle | `common.py`, `01_prep.py`, RI label, split year (`TRAIN_END`), final integration | `prep` | `data/samples.csv` (about 41,600 rows), `common.py` helpers, fresh-clone run on `main` | Karl, Arnine | Input to `02_models.py` and `03_rolling.py` |
-| Karl | `02_models.py`, `04_errors.py`, results table, PR curve, error analysis | `models` | `results/results.csv` (4 rows), `figs/pr_curve.png` | Arnine | Results slide |
-| Arnine | `03_rolling.py`, slides | `rolling` | `results/rolling.csv` (12 rows), `figs/rolling.png`, Canva deck (PDF in `slides/`) | Whole team | Rolling-check slide, presentation |
+| Karl | `02_models.py`, `04_errors.py`, results table, PR curve, error analysis | `models` | `results/results.csv` (5 rows), `figs/pr_curve.png` | Arnine | Results slide |
+| Arnine | `03_rolling.py`, slides | `rolling` | `results/rolling.csv` (18 rows), `figs/rolling.png`, Canva deck (PDF in `slides/`) | Whole team | Rolling-check slide, presentation |
 
 ### What each hand-off contains
 
@@ -177,32 +179,32 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 - `recall_at_fpr(y_true, scores, max_fpr=0.10)`: returns the best recall while the false-alarm rate stays at most `max_fpr`
 - `threshold_at_fpr(y_true, scores, max_fpr=0.10)`: the score threshold at that same point
 
-**`results/results.csv`** (Karl to Arnine): scores on the test seasons, 2013 onward.
+**`results/results.csv`** (Karl to Arnine): scores on the test seasons, 2013 onward. Five rows.
 
 | Column | Meaning |
 |---|---|
-| `model` | `persistence`, `logistic_regression`, `random_forest` or `gradient_boosting` (one row each) |
+| `model` | `persistence`, `logistic_regression`, `random_forest`, `gradient_boosting` or `climatology` (one row each) |
 | `roc_auc` | ROC-AUC |
 | `pr_auc` | PR-AUC (average precision) |
 | `recall_at_10fpr` | Recall at a 10% false-alarm rate |
 | `base_rate` | Test-set RI rate, the PR-AUC floor (same on every row) |
 
-**`figs/pr_curve.png`** (Karl to Arnine): precision against recall on the test seasons, with one curve per model (all four), a dashed horizontal line at the base rate, and each model's PR-AUC in the legend.
+**`figs/pr_curve.png`** (Karl to Arnine): precision against recall on the test seasons, with one curve per series (the three models, persistence and climatology), a dashed horizontal line at the base rate, and each PR-AUC in the legend. Climatology is violet (`#7c3aed`), clear of the blue, orange, green and gold already used.
 
-**`results/rolling.csv`** (Arnine to the team): 12 rows, one per cut year (2000, 2004, 2008, 2012, 2016, 2020) for each of `gradient_boosting` and `persistence`.
+**`results/rolling.csv`** (Arnine to the team): 18 rows, one per cut year (2000, 2004, 2008, 2012, 2016, 2020) for each of `gradient_boosting`, `persistence` and `climatology`.
 
 | Column | Meaning |
 |---|---|
 | `cut` | Last training season |
 | `test_seasons` | The 4 test seasons, for example `2001-2004` |
-| `model` | `gradient_boosting` or `persistence` |
+| `model` | `gradient_boosting`, `persistence` or `climatology` |
 | `n_test` | Number of test rows |
 | `roc_auc` | ROC-AUC |
 | `pr_auc` | PR-AUC |
 | `recall_at_10fpr` | Recall at a 10% false-alarm rate |
 | `base_rate` | RI rate of the test block |
 
-**`figs/rolling.png`** (Arnine to the team): PR-AUC for each test block, with one line each for gradient boosting and persistence and a third line for the block's base rate.
+**`figs/rolling.png`** (Arnine to the team): PR-AUC for each test block, with one line each for gradient boosting, persistence and climatology, and a line for the block's base rate.
 
 **Deck in Canva, exported as a PDF to `slides/`** (Arnine to the team): 10 minutes covering the problem, data and split, models, results (`results.csv` table and `pr_curve.png`), rolling check (`rolling.png`), and limits and conclusion, with backup slides for statistics and Q&A.
 

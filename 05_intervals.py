@@ -195,6 +195,7 @@ def main() -> None:
         block_scores = {
             name: np.asarray(score, dtype=float)
             for name, score in rolling_stage.score_block(models_stage, block_train, block_test).items()
+            if name in ("gradient_boosting", "persistence")
         }
         seasons = f"{cut + 1}-{cut + rolling_stage.BLOCK_SEASONS}"
         print(

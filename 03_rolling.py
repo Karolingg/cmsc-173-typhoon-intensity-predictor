@@ -1,4 +1,4 @@
-"""Stage 3: rolling-origin check of gradient boosting against persistence across 4-season blocks.
+"""Stage 3: rolling-origin check of gradient boosting against persistence and climatology.
 
 Reads:  data/samples.csv
 Writes: results/rolling.csv, figs/rolling.png
@@ -6,6 +6,7 @@ Writes: results/rolling.csv, figs/rolling.png
 A single train/test cut (2012 in 02_models.py) could be lucky. Here the cut moves forward in
 4-season steps: train on every season up to the cut, test on the next 4 seasons. If gradient
 boosting beats persistence in every block, the ranking is not an accident of one split.
+Climatology is the training RI rate of the row's latitude, month and wind band.
 """
 
 import importlib.util
@@ -31,8 +32,14 @@ COLUMNS = [
 DISPLAY_NAMES = {
     "gradient_boosting": "Gradient boosting",
     "persistence": "Persistence (24 h wind change)",
+    "climatology": "Climatology (latitude, month, wind)",
 }
-MODEL_COLORS = {"gradient_boosting": "#f2a600", "persistence": "#257de0"}
+# Same colours as figs/pr_curve.png, including the violet fifth series.
+MODEL_COLORS = {
+    "gradient_boosting": "#f2a600",
+    "persistence": "#257de0",
+    "climatology": "#7c3aed",
+}
 INK_PRIMARY = "#191919"
 INK_SECONDARY = "#666666"
 GRIDLINE = "#e7e7e7"
@@ -65,11 +72,12 @@ def score_block(models_stage: ModuleType, train: pd.DataFrame, test: pd.DataFram
     return {
         "gradient_boosting": model.predict_proba(test[FEATURES])[:, 1],
         "persistence": test.dw24.to_numpy(),
+        "climatology": models_stage.climatology_scores(train, test),
     }
 
 
 def rolling_table(samples: pd.DataFrame) -> pd.DataFrame:
-    """One row per (cut, model): 6 cuts x 2 models = 12 rows."""
+    """One row per (cut, model): 6 cuts x 3 series = 18 rows."""
     models_stage = load_models_stage()
     rows = []
     for cut in CUTS:
@@ -102,7 +110,9 @@ def plot_rolling(table: pd.DataFrame, path: Path) -> None:
     blocks = list(dict.fromkeys(table.test_seasons))
     x = range(len(blocks))
 
-    for name in ["gradient_boosting", "persistence"]:
+    # Climatology sits near persistence in several blocks, so its labels go below the marker.
+    label_offset = {"gradient_boosting": 8, "persistence": 8, "climatology": -14}
+    for name in ["gradient_boosting", "persistence", "climatology"]:
         part = table[table.model == name]
         ax.plot(
             x, part.pr_auc, marker="o", linewidth=2, color=MODEL_COLORS[name],
@@ -110,8 +120,10 @@ def plot_rolling(table: pd.DataFrame, path: Path) -> None:
         )
         for xi, value in zip(x, part.pr_auc):
             ax.annotate(
-                f"{value:.2f}", xy=(xi, value), xytext=(0, 8), textcoords="offset points",
-                ha="center", fontsize=9, color=INK_PRIMARY,
+                f"{value:.2f}", xy=(xi, value),
+                xytext=(0, label_offset[name]), textcoords="offset points",
+                ha="center", va="bottom" if label_offset[name] > 0 else "top",
+                fontsize=9, color=INK_PRIMARY,
             )
 
     base = table[table.model == "persistence"].base_rate
