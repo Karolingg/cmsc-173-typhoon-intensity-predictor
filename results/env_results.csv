@@ -1,0 +1,9 @@
+feature_set,model,roc_auc,pr_auc,recall_at_10fpr,base_rate
+track,persistence,0.819,0.321,0.392,0.098
+track,logistic_regression,0.85,0.39,0.561,0.098
+track,random_forest,0.869,0.473,0.628,0.098
+track,gradient_boosting,0.87,0.458,0.606,0.098
+track,climatology,0.784,0.269,0.338,0.098
+track_env,logistic_regression,0.866,0.437,0.582,0.098
+track_env,random_forest,0.878,0.502,0.633,0.098
+track_env,gradient_boosting,0.885,0.501,0.631,0.098

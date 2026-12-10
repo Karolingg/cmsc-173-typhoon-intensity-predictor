@@ -23,7 +23,9 @@ common.py          shared constants (FEATURES, TRAIN_END, SEED) and helpers
 05_intervals.py    data/samples.csv -> results/intervals.csv, results/rolling_intervals.csv
 06_operational.py  data/samples.csv -> results/operational_recall.csv
 07_calibration.py  data/samples.csv -> results/calibration.csv, figs/calibration.png
-data/              raw CSV and samples.csv (git-ignored, regenerate with 01_prep.py)
+08_environment.py  data/samples.csv -> data/samples_env.csv (downloads grids into data/env/)
+09_env_models.py   data/samples_env.csv -> results/env_results.csv and the other env tables, figs/env_pr_curve.png
+data/              raw CSV, samples and environment grids (git-ignored; regenerate with 01_prep.py and 08_environment.py)
 results/           small CSV tables for the slides (committed)
 figs/              PNG figures for the slides (committed)
 slides/            presentation deck (PDF export of the Canva deck)
@@ -52,9 +54,11 @@ python 04_errors.py
 python 05_intervals.py
 python 06_operational.py
 python 07_calibration.py
+python 08_environment.py
+python 09_env_models.py
 ```
 
-`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `02_models.py` and `03_rolling.py` also write `results/results_fixed.csv` and `results/rolling_fixed.csv`, the same splits with the settings from before the 2009–2012 search. `python 02_models.py --search` rewrites `results/tuning.csv` from seasons through 2012 and does not score 2013–2024. The normal run uses the winners already stored in `TUNED_SETTINGS` and does not search again. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`. `05_intervals.py` refits the same models and only resamples the test storms; a second run writes the same interval files. `06_operational.py` writes the recall at a threshold fixed on the training seasons; a second run matches the first. `07_calibration.py` writes the reliability figure; a second run matches the first.
+`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `02_models.py` and `03_rolling.py` also write `results/results_fixed.csv` and `results/rolling_fixed.csv`, the same splits with the settings from before the 2009–2012 search. `python 02_models.py --search` rewrites `results/tuning.csv` from seasons through 2012 and does not score 2013–2024. The normal run uses the winners already stored in `TUNED_SETTINGS` and does not search again. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`. `05_intervals.py` refits the same models and only resamples the test storms; a second run writes the same interval files. `06_operational.py` writes the recall at a threshold fixed on the training seasons; a second run matches the first. `07_calibration.py` writes the reliability figure; a second run matches the first. `08_environment.py` downloads West Pacific subsets of daily OISST and 6-hourly NCEP/NCAR Reanalysis (302 files) into `data/env/` on first run and reuses them. It writes `data/samples_env.csv`. The grids and that CSV are git-ignored. `09_env_models.py` writes the environmental comparison (`results/env_results.csv`, `results/env_onset.csv`, `results/env_rolling.csv`, `results/env_intervals.csv`, `results/env_operational.csv`, `figs/env_pr_curve.png`). `python 09_env_models.py --search` rewrites `results/env_tuning.csv` from seasons through 2012 and does not score 2013–2024. The normal run uses the winners stored in `CHOSEN` and does not search again. A second run writes the same files. Neither script changes `results/results.csv`. The download needs `scipy` and `certifi`, both pinned in `requirements.txt`.
 
 ## Design
 
@@ -66,6 +70,8 @@ python 07_calibration.py
 | Split | Train on seasons through 2012, test on 2013 onward; rolling-origin check over 4-season blocks |
 | Models | Logistic regression, random forest, gradient boosting; persistence baseline (24 h wind change as score); climatology baseline (training RI rate by latitude, month and wind band) |
 | Metrics | ROC-AUC, PR-AUC (base rate is the floor), recall at a 10% false-alarm rate |
+
+`08_environment.py` adds SST, shear and humidity for seasons from 1982. Those columns are not in `FEATURES`. The results table below stays the track-only headline.
 
 ## Results
 
@@ -147,11 +153,85 @@ Gradient boosting (same settings as above) against persistence, trained on every
 - Boosting's lead is largest in the low-RI blocks (2009–2012 and 2017–2020, about +0.2 PR-AUC). The 2013–2016 block scores higher than the full 2013–2024 test above because it covers only 4 of those 12 seasons, and they had more RI.
 - The same storm bootstrap, for boosting minus persistence in each block, is in `results/rolling_intervals.csv`, with train and test row and storm counts on every row. The PR-AUC gain excludes zero in all six blocks. ROC-AUC includes zero in 2001–2004 (-0.0092 to 0.0685), and recall includes zero in 2021–2024 (-0.0455 to 0.2700). Every other block gap excludes zero.
 
+### Environmental predictors (`08_environment.py`, `09_env_models.py`)
+
+The headline table above is unchanged. It uses the track features only, fit on 1945–2012. This section is a separate comparison. Three fields are attached to each sample from 1982 onward, the first season whose previous day still falls inside the daily OISST record (the analysis starts on 1 September 1981):
+
+- Sea surface temperature: NOAA OISST v2.1, the previous calendar day, so the field is finished before the sample and is not the storm's same-day cold wake. The 0.25° grid is read at 1° spacing.
+- Vertical wind shear: NCEP/NCAR Reanalysis 1, the vector difference of the 200 hPa and 850 hPa winds at the sample's own synoptic hour (00, 06, 12 or 18 UTC). The shear is the magnitude of the area-mean wind difference, not the mean of the pointwise shear.
+- Mid-level relative humidity: the mean of the 500 hPa and 700 hPa relative humidity from the same analysis and hour.
+
+Each value is the mean of the cell centres inside 500 km of the storm. Ocean heat content is not included. The NESDIS daily satellite ocean-heat-content suite begins on 27 August 2012, which is after the seasons used to choose settings. Sources and the reason are in `DECISIONS.md` entry 28.
+
+`data/samples_env.csv` has the 26,650 rows from 1982–2024. Twelve of them have no SST (two in 1984, three in 1989, five in 1995, two in 1996) and are dropped. The 14,946 rows from before 1982 are not in this file. The comparison uses the remaining 26,638 rows. Training is 1982–2012 (20,561 rows, 924 storms). The test is the same 6,077 rows and 341 storms as the headline table, because every 2013–2024 row has all three fields. The new columns are not in `FEATURES`, so `02_models.py` through `07_calibration.py` still reproduce the headline.
+
+Both feature sets were retuned on these rows with the grid and the rule from the headline search: fit through 2008 (18,742 rows, 821 storms), choose on 2009–2012 validation PR-AUC (1,819 rows, 103 storms), then refit through 2012 and score 2013–2024 once. The winners are not the headline settings. Track only: logistic `C=1.0`, forest min leaf 10 and `max_features="sqrt"`, boosting learning rate 0.05, 100 iterations and 15 leaf nodes. With the environmental fields: logistic `C=3.0`, forest min leaf 20 and `max_features=0.5`, and the same boosting settings. Validation PR-AUC for boosting was 0.475 against 0.413. The full grid is `results/env_tuning.csv`. The settings were not edited after the test scores were seen.
+
+Track only, on this shorter record:
+
+| Model | ROC-AUC | PR-AUC | Recall at 10% false-alarm rate |
+|---|---|---|---|
+| Persistence (24 h wind change) | 0.819 | 0.321 | 0.392 |
+| Logistic regression (C=1.0) | 0.850 | 0.390 | 0.561 |
+| Random forest (min leaf 10, sqrt features) | 0.869 | 0.473 | 0.628 |
+| Gradient boosting (lr 0.05, 100 iter, 15 leaves) | 0.870 | 0.458 | 0.606 |
+| Climatology (latitude, month, wind) | 0.784 | 0.269 | 0.338 |
+
+Track plus SST, shear and humidity. Persistence and climatology do not use the new fields, so they are not repeated.
+
+| Model | ROC-AUC | PR-AUC | Recall at 10% false-alarm rate |
+|---|---|---|---|
+| Logistic regression (C=3.0) | 0.866 | 0.437 | 0.582 |
+| Random forest (min leaf 20, max_features 0.5) | 0.878 | 0.502 | 0.633 |
+| Gradient boosting (same settings as the track row) | 0.885 | 0.501 | 0.631 |
+
+![Precision-recall curves with and without the environmental predictors](figs/env_pr_curve.png)
+
+- Persistence matches the headline row because the test rows are the same and persistence does not train. Climatology is lower than its headline row (0.269 against 0.273) because its rates come from 1982–2012: 5,565 of 6,077 test rows keep the full cell, 498 fall back to latitude and wind, and 14 to wind alone.
+- The track-only forest here (PR-AUC 0.473) is above the headline forest (0.439). This search kept `max_features="sqrt"`, and the fit starts in 1982. That is a different model from the headline, not a revision of it.
+- Adding the three fields raises PR-AUC by 0.047 (logistic regression), 0.029 (random forest) and 0.043 (gradient boosting). The same storm bootstrap as `05_intervals.py`, environment minus track, excludes zero for all three PR-AUC gains and for the logistic and boosting ROC-AUC gains. The forest's ROC-AUC interval includes zero. Every recall interval includes zero.
+
+| Comparison (environment minus track) | ROC-AUC | PR-AUC | Recall at 10% false-alarm rate |
+|---|---|---|---|
+| Logistic regression | 0.016 (0.0065 to 0.0254) | 0.047 (0.0237 to 0.0701) | 0.022 (-0.0210 to 0.0597) |
+| Random forest | 0.008 (-0.0006 to 0.0165) | 0.029 (0.0035 to 0.0534) | 0.005 (-0.0246 to 0.0340) |
+| Gradient boosting | 0.015 (0.0070 to 0.0232) | 0.043 (0.0190 to 0.0690) | 0.025 (-0.0099 to 0.0494) |
+
+Onset is the same test subset as the caveat below: 3,590 rows, 166 onsets, base rate 4.6%. Persistence stays at PR-AUC 0.745 and recall 0.717, and it still leads every model trained on the RI label. The environmental fields raise boosting PR-AUC from 0.596 to 0.614 and the forest from 0.565 to 0.596. Logistic regression's onset PR-AUC falls from 0.610 to 0.536, while its ROC-AUC rises from 0.886 to 0.904. The booster trained on the onset label itself stays level (0.823 against 0.822).
+
+Among the 47 onsets whose past 24 h wind change is still under 10 kt (base rate 1.4%), persistence still catches none (PR-AUC 0.021). Boosting rises from PR-AUC 0.067 and recall 0.468 to 0.097 and 0.511. The forest rises from 0.057 and 0.447 to 0.096 and 0.489. Logistic regression rises from 0.032 and 0.298 to 0.041 and 0.383. The onset-trained booster rises from 0.088 and 0.468 to 0.103 and 0.511. The track-only quiet-slice numbers are close to the headline booster's 0.066 and 0.447, and they are not the same fit.
+
+The operational threshold, fixed on training-season out-of-fold scores, holds near a 10% test false-alarm rate for the track-only models and does not hold once the environmental fields are added. The higher operational recall in that column is a looser alarm, not a gain at the same false-alarm rate. The comparison recall is the column that forces 10%. Mean SST on the complete rows is 28.12°C in the training seasons and 28.70°C on the test rows. Mean shear falls from 8.59 m/s to 7.93 m/s, and mean mid-level humidity rises from 63.02% to 66.27%. Brier score improves only for boosting (0.069 to 0.065). Logistic regression goes from 0.156 to 0.200 and the forest from 0.107 to 0.136, both still worse than the 0.088 constant.
+
+| Feature set | Model | Threshold | Operational recall | Operational false-alarm rate | Comparison recall | Brier |
+|---|---|---|---|---|---|---|
+| Track | Persistence | 25 kt | 0.392 | 0.062 | 0.392 | |
+| Track | Logistic regression | 0.6946 | 0.551 | 0.097 | 0.561 | 0.156 |
+| Track | Random forest | 0.5687 | 0.630 | 0.100 | 0.628 | 0.107 |
+| Track | Gradient boosting | 0.1478 | 0.589 | 0.094 | 0.606 | 0.069 |
+| Track plus environment | Logistic regression | 0.6924 | 0.727 | 0.174 | 0.582 | 0.200 |
+| Track plus environment | Random forest | 0.5958 | 0.692 | 0.131 | 0.633 | 0.136 |
+| Track plus environment | Gradient boosting | 0.1389 | 0.707 | 0.142 | 0.631 | 0.065 |
+
+Rolling-origin check, same cuts as `03_rolling.py`, boosting only. Training rows start in 1982 rather than 1945. Blocks before 2013, including 2009–2012, use settings chosen on 2009–2012. Environmental boosting has the higher PR-AUC in every block. ROC-AUC is higher in five blocks and lower in 2001–2004 (0.807 against 0.812). Recall at a 10% false-alarm rate is higher in 2005–2008 and 2013–2016, tied in 2009–2012 (0.636), and lower in the other three. Persistence matches the headline rolling rows.
+
+| Test seasons | Base rate | Track boosting PR-AUC | Environmental boosting PR-AUC | Persistence PR-AUC |
+|---|---|---|---|---|
+| 2001–2004 | 9.2% | 0.284 | 0.312 | 0.216 |
+| 2005–2008 | 12.3% | 0.474 | 0.551 | 0.372 |
+| 2009–2012 | 7.7% | 0.413 | 0.475 | 0.232 |
+| 2013–2016 | 11.6% | 0.516 | 0.542 | 0.413 |
+| 2017–2020 | 8.5% | 0.444 | 0.498 | 0.248 |
+| 2021–2024 | 9.3% | 0.413 | 0.463 | 0.309 |
+
+The other columns are in `results/env_rolling.csv`. Intervals are in `results/env_intervals.csv`. Onset rows are in `results/env_onset.csv`.
+
 ## Caveats
 
 - Best-track winds are revised after each storm, so the data is cleaner than what a forecaster sees in real time.
 - The RI rate differs between the training and test seasons (7.1% against 9.8%), which shifts the PR-AUC floor.
 - Settings were chosen on 2009–2012. That block is also a rolling test block, and earlier rolling blocks are scored with a setting selected from later seasons. Gradient boosting's selected setting is the one already in use before the search, so the rolling numbers did not move. The forest's test scores are worse than its fixed-settings scores; the validation gain did not hold, and the settings were left as chosen.
+- SST, shear and humidity are analyses, not the fields a forecaster had in real time, and they cover 1982 onward at 1° (SST) and 2.5° (the reanalysis). Ocean heat content is not included. On the paired comparison, PR-AUC rises and the recall gain at a 10% false-alarm rate does not clear zero. A threshold fixed on the training seasons no longer holds that false-alarm rate once the fields are added. Details are in the environmental section above.
 - The task is a 24-hour warning, not a long-range forecast. Within those 24 hours, gradient boosting mostly recognises RI that is already underway: recall is 79% after a gain of 20 kt or more in the past 24 h but 9-12% before intensification starts, and only 33% of RI storms are warned at their first RI time step. On an onset-only subset (the first row of each RI episode, against quiet rows whose past 24 h change is under 10 kt), 119 of 166 test onsets have already gained 10 kt. Persistence then has PR-AUC 0.745, because those rows outrank every negative. Among the 47 onsets still under 10 kt, persistence catches none at a 10% false-alarm rate and gradient boosting catches 45% (PR-AUC 0.066, against a 1.4% base rate) ([`docs/error_analysis.md`](docs/error_analysis.md)).
 - Samples include non-tropical storm stages (12% of rows, RI rate 0-1.6%). They are easy negatives that make ROC-AUC look slightly better.
 - About 3.7% of samples take their wind from a US agency other than JTWC West Pacific, mostly points where the storm was outside the West Pacific basin (3.2% of samples).
@@ -261,3 +341,9 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 ## Data citation
 
 NOAA NCEI, International Best Track Archive for Climate Stewardship (IBTrACS), version v04r01.
+
+NOAA OISST v2.1: Huang, B., C. Liu, V. Banzon, E. Freeman, G. Graham, B. Hankins, T. Smith, and H.-M. Zhang, 2021: Improvements of the Daily Optimum Interpolation Sea Surface Temperature (DOISST) Version 2.1. *J. Climate*, **34**, 2923–2939, https://doi.org/10.1175/JCLI-D-20-0166.1. The daily analysis begins on 1 September 1981.
+
+NCEP/NCAR Reanalysis 1: Kalnay, E., and Coauthors, 1996: The NCEP/NCAR 40-Year Reanalysis Project. *Bull. Amer. Meteor. Soc.*, **77**, 437–471.
+
+The environment files are West Pacific subsets from NOAA PSL THREDDS. They are US government analyses and are not committed.
