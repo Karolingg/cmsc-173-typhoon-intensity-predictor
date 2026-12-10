@@ -23,7 +23,7 @@ common.py          shared constants (FEATURES, TRAIN_END, SEED) and helpers
 data/              raw CSV and samples.csv (git-ignored, regenerate with 01_prep.py)
 results/           small CSV tables for the slides (committed)
 figs/              PNG figures for the slides (committed)
-slides/            presentation deck
+slides/            presentation deck (PDF export of the Canva deck)
 docs/              supporting documents
 ```
 
@@ -116,7 +116,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 |---|---|---|---|---|---|
 | Kyle | `common.py`, `01_prep.py`, RI label, split year (`TRAIN_END`), final integration | `prep` | `data/samples.csv` (about 41,600 rows), `common.py` helpers, fresh-clone run on `main` | Karl, Arnine | Input to `02_models.py` and `03_rolling.py` |
 | Karl | `02_models.py`, `04_errors.py`, results table, PR curve, error analysis | `models` | `results/results.csv` (4 rows), `figs/pr_curve.png` | Arnine | Results slide |
-| Arnine | `03_rolling.py`, slides | `rolling` | `results/rolling.csv` (12 rows), `figs/rolling.png`, deck in `slides/` | Whole team | Rolling-check slide, presentation |
+| Arnine | `03_rolling.py`, slides | `rolling` | `results/rolling.csv` (12 rows), `figs/rolling.png`, Canva deck (PDF in `slides/`) | Whole team | Rolling-check slide, presentation |
 
 ### What each hand-off contains
 
@@ -168,7 +168,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 
 **`figs/rolling.png`** (Arnine to the team): PR-AUC for each test block, with one line each for gradient boosting and persistence and a third line for the block's base rate.
 
-**Deck in `slides/`** (Arnine to the team): 10 minutes covering the problem, data and split, models, results (`results.csv` table and `pr_curve.png`), rolling check (`rolling.png`), and limits and conclusion, with backup slides for statistics and Q&A.
+**Deck in Canva, exported as a PDF to `slides/`** (Arnine to the team): 10 minutes covering the problem, data and split, models, results (`results.csv` table and `pr_curve.png`), rolling check (`rolling.png`), and limits and conclusion, with backup slides for statistics and Q&A.
 
 **Final integration** (Kyle to the team): from a fresh clone of `main`, `python 01_prep.py && python 02_models.py && python 03_rolling.py` regenerates `results/results.csv`, `figs/pr_curve.png`, `results/rolling.csv` and `figs/rolling.png`. The CSVs must match the committed ones (a different machine can change at most the last digit of a score; the committed values stay) and the figures must match visually, since PNG bytes differ between machines. `python 04_errors.py` must also print the same numbers as `docs/error_analysis.md`.
 
@@ -199,7 +199,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 - Compare gradient boosting (same settings as `02_models.py`) against persistence on ROC-AUC, PR-AUC and recall at a 10% false-alarm rate, and record each block's RI base rate in `results/rolling.csv`.
 - `figs/rolling.png`: PR-AUC per block plotted next to the block's base rate. If the score moves with the base rate, say so on the slide.
 - Fallback if time runs short: two blocks only (cuts 2008 and 2012).
-- Slides in `slides/`: a 10-minute deck (problem, data and split, models, results, rolling check, limits and conclusion), one idea per slide, statistics in backup slides for Q&A.
+- Slides in Canva, with a PDF export in `slides/`: a 10-minute deck (problem, data and split, models, results, rolling check, limits and conclusion), one idea per slide, statistics in backup slides for Q&A.
 
 ### Everyone
 
