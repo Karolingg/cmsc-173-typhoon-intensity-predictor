@@ -77,3 +77,7 @@ The IBTrACS West Pacific file holds the full track of every storm that was ever 
 ## 19. The past-window gap fix is not applied
 
 Only the label requires an exact 24 h gap. In 40 samples (0.1%, 10 storms, none of them RI) a hole in the record makes the past windows longer than their names, e.g. `dw24` covers 36-60 h. Dropping them changes nothing meaningful but would change every committed number, so they are kept and listed in the README caveats (#7, #17).
+
+## 20. Seasons through 2024 only (`LAST_SEASON` in `01_prep.py`)
+
+The newest season with finalized best tracks is 2024; later storms are still provisional. NOAA keeps updating IBTrACS: the file downloaded for the fresh-clone run already lists 2025 and 2026 rows (3,988 raw rows). Those rows do not survive the other filters today, so the output is unchanged (41,596 rows, 2,164 storms, seasons 1945-2024), but once NOAA finalizes 2025 a fresh download would add it to the test set and the committed tables would stop matching. `01_prep.py` keeps rows with `SEASON <= LAST_SEASON`, so the seasons end at 2024 by construction rather than by luck. Bump the constant when a new season is finalized, then rerun every stage (#27, #20).

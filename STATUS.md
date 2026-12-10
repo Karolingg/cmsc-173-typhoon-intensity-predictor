@@ -8,21 +8,19 @@ Backlog: [GitHub issues](https://github.com/Karolingg/cmsc-173-typhoon-intensity
 |---|---|---|---|---|
 | Project structure | all | Karl | Done | |
 | Shared constants | `common.py` | Kyle (done by Karl) | Done (PR #22) | |
-| Data prep | `01_prep.py` | Kyle | Done (PR #3): 41,596 rows, 2,164 storms, RI 7.52%; #7 added the `DIST2LAND` guard, the train/test check and trimmed comments, output unchanged | #5, #6, #8, #27 |
+| Data prep | `01_prep.py` | Kyle | Done (PR #3): 41,596 rows, 2,164 storms, seasons 1945-2024, RI 7.52%; #5 safe download, #6 `FEATURES` from `common.py`, #7 `DIST2LAND` guard and split check, #8 EDA figures and class balance, #27 `LAST_SEASON = 2024` | |
 | Model comparison | `02_models.py` | Karl | Done (PR #2): `results/results.csv`, `figs/pr_curve.png` | |
 | Rolling-origin check | `03_rolling.py` | Arnine | Done (PR #24): `results/rolling.csv`, `figs/rolling.png`; boosting beats persistence in all 5 blocks | |
-| Error analysis | `04_errors.py` | Karl | Done (PR #26): prints the numbers in `docs/error_analysis.md`; README caveats updated | #18 |
+| Error analysis | `04_errors.py` | Karl | Done (PR #26): prints the numbers in `docs/error_analysis.md` | |
 | Results in README | `README.md` | Karl, Arnine | Done (PRs #23, #24) | |
-| Pinned environment | `requirements.txt` | Kyle (done by Karl) | Versions pinned (PR #25), Python 3.12+; Karl and Arnine reran | #19 |
-| Team decisions | `DECISIONS.md` | All | Done (#17): no majority row, EDA in `01_prep.py`, data scope kept as is (entries 15-19) | |
-| Integration | | Kyle | Not started | #20 |
+| Pinned environment | `requirements.txt` | Kyle (done by Karl) | Done (PR #25): pandas 3.1.2, numpy 2.5.5, scikit-learn 1.9.1, matplotlib 3.11.2, Python 3.12+ | |
+| Team decisions | `DECISIONS.md` | All | Done (#17): entries 15-20 | |
+| Integration | | Kyle | Done (#20): fresh clone, pinned install, all four stages rerun; CSVs match exactly, figures match visually, and `04_errors.py` matches `docs/error_analysis.md` | |
 
 ## Next
 
-1. Kyle: pull `main` into `prep`, reinstall from `requirements.txt` and rerun once (#19), then #27 (`LAST_SEASON = 2024`), #6 and #5 in one PR. Output must stay 41,596 rows.
-2. Kyle: quick EDA in `01_prep.py` (#8).
-3. Kyle and Arnine: read `docs/error_analysis.md`, then close #18.
-4. Kyle: fresh-clone run (#20), including `04_errors.py`.
+1. Kyle: merge `final-integration` into `main`, then close #20.
+2. Arnine: finish the deck in `slides/` and run the two timed rehearsals (PLAN.md step 8).
 
 ## Blockers
 
