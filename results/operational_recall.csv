@@ -1,5 +1,5 @@
 model,threshold,train_recall,train_fpr,test_recall,test_fpr,recall_at_10fpr
 persistence,25.0000,0.322,0.067,0.392,0.062,0.392
-logistic_regression,0.6898,0.505,0.100,0.529,0.084,0.569
-random_forest,0.5122,0.569,0.100,0.577,0.087,0.616
+logistic_regression,0.6891,0.506,0.100,0.529,0.084,0.569
+random_forest,0.5965,0.557,0.099,0.539,0.085,0.581
 gradient_boosting,0.1617,0.577,0.100,0.574,0.085,0.599

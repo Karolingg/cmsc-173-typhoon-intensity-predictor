@@ -1,6 +1,6 @@
 # Error analysis (#18)
 
-Gradient boosting on the test seasons 2013–2024 (6,077 rows, 341 storms, 594 RI cases, base rate 9.8%), using the settings in `02_models.py`. The warning threshold is the one that gives a 10% false-alarm rate (score ≥ 0.144).
+Gradient boosting on the test seasons 2013–2024 (6,077 rows, 341 storms, 594 RI cases, base rate 9.8%), using the settings in `02_models.py`. Those boosting settings are the row the 2009–2012 search kept, so the breakdowns below match the fixed-settings run. The warning threshold is the one that gives a 10% false-alarm rate (score ≥ 0.144).
 
 ## At a 10% false-alarm rate
 
@@ -48,29 +48,29 @@ Permutation importance on the test seasons (drop in PR-AUC when a feature is shu
 
 | Feature | Gradient boosting | Random forest |
 |---|---|---|
-| LAT | 0.162 | 0.118 |
-| USA_WIND | 0.105 | 0.095 |
-| dw12 | 0.088 | 0.089 |
-| LON | 0.085 | 0.049 |
-| dw6 | 0.052 | 0.065 |
-| DIST2LAND | 0.031 | 0.035 |
-| dw24 | 0.022 | 0.028 |
+| LAT | 0.162 | 0.127 |
+| USA_WIND | 0.105 | 0.100 |
+| dw12 | 0.088 | 0.120 |
+| LON | 0.085 | 0.078 |
+| dw6 | 0.052 | 0.046 |
+| DIST2LAND | 0.031 | 0.024 |
+| dw24 | 0.022 | 0.017 |
 | month | 0.020 | 0.017 |
-| dlon6 | 0.019 | 0.017 |
-| dlat6 | 0.009 | 0.005 |
+| dlon6 | 0.019 | 0.011 |
+| dlat6 | 0.009 | 0.002 |
 
-Shuffled one at a time, latitude and current wind matter most. The three wind-change features are strongly correlated, so shuffling one at a time splits their credit and `dw24` looks small. Shuffled together, they cost more than any single feature: about as much as position in gradient boosting, and more than position in random forest:
+Shuffled one at a time, latitude matters most for both models. For gradient boosting, current wind is next. For the tuned forest, `dw12` is next and current wind is third. The three wind-change features are strongly correlated, so shuffling one at a time splits their credit and `dw24` looks small. Shuffled together, they cost more than any single feature: about as much as position in gradient boosting, and slightly more than position in the random forest:
 
 | Shuffled together | Gradient boosting | Random forest |
 |---|---|---|
-| `dw6`, `dw12`, `dw24` (recent wind change) | 0.214 | 0.219 |
-| `LAT`, `LON` (position) | 0.222 | 0.162 |
+| `dw6`, `dw12`, `dw24` (recent wind change) | 0.214 | 0.201 |
+| `LAT`, `LON` (position) | 0.222 | 0.191 |
 
 Recent wind change and position carry most of the signal. Position likely stands in for the ocean and atmosphere conditions that best-track data does not contain.
 
 ## Random forest vs gradient boosting
 
-At their own 10% false-alarm thresholds the two models give the same warning on 95.8% of test rows, and their scores correlate at 0.908. They are effectively the same model in behaviour, which matches the near-tie in `results/results.csv`.
+At their own 10% false-alarm thresholds the two models give the same warning on 95.4% of test rows, and their scores correlate at 0.869. The warnings still overlap. Gradient boosting ranks RI cases higher: its PR-AUC lead excludes zero in `results/intervals.csv`. The fixed-settings forest, before the 2009–2012 search, was the near-tie.
 
 ## Caveats (for the README and Q&A)
 
@@ -88,7 +88,7 @@ Test subset: 3,590 rows, 166 onsets, 3,424 negatives, base rate 4.6%.
 |---|---|---|---|
 | Persistence | 0.893 | 0.745 | 0.717 |
 | Logistic regression | 0.864 | 0.525 | 0.663 |
-| Random forest | 0.891 | 0.524 | 0.693 |
+| Random forest | 0.884 | 0.504 | 0.645 |
 | Gradient boosting | 0.905 | 0.512 | 0.717 |
 | Gradient boosting trained on onset | 0.944 | 0.817 | 0.831 |
 
@@ -100,7 +100,7 @@ Restricted to rows still under 10 kt (47 onsets, base rate 1.4%), recent wind ch
 |---|---|---|---|
 | Persistence | 0.623 | 0.021 | 0.000 |
 | Logistic regression | 0.659 | 0.044 | 0.255 |
-| Random forest | 0.775 | 0.063 | 0.447 |
+| Random forest | 0.784 | 0.076 | 0.404 |
 | Gradient boosting | 0.785 | 0.066 | 0.447 |
 | Gradient boosting trained on onset | 0.802 | 0.104 | 0.404 |
 

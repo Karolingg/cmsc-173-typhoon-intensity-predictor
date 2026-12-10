@@ -89,7 +89,8 @@ def metric_row(name: str, kind: str, y_true: np.ndarray, scores: np.ndarray, eva
 
 
 def plot_reliability(bin_table: pd.DataFrame, metric_table: pd.DataFrame, models_stage: ModuleType) -> None:
-    colors = dict(zip(MODELS, models_stage.SERIES_COLORS[1:], strict=True))
+    # SERIES_COLORS is persistence, then the three models, then climatology.
+    colors = dict(zip(MODELS, models_stage.SERIES_COLORS[1:4], strict=True))
     panels = (
         ("reported_raw", "Raw scores (fit on seasons through 2012)"),
         ("holdout_calibrated", "Isotonic scores (fit through 2008, map fit on 2009-2012)"),
