@@ -22,6 +22,7 @@ common.py          shared constants (FEATURES, TRAIN_END, SEED) and helpers
 04_errors.py       data/samples.csv -> printed error analysis (docs/error_analysis.md)
 05_intervals.py    data/samples.csv -> results/intervals.csv, results/rolling_intervals.csv
 06_operational.py  data/samples.csv -> results/operational_recall.csv
+07_calibration.py  data/samples.csv -> results/calibration.csv, figs/calibration.png
 data/              raw CSV and samples.csv (git-ignored, regenerate with 01_prep.py)
 results/           small CSV tables for the slides (committed)
 figs/              PNG figures for the slides (committed)
@@ -50,9 +51,10 @@ python 03_rolling.py
 python 04_errors.py
 python 05_intervals.py
 python 06_operational.py
+python 07_calibration.py
 ```
 
-`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`. `05_intervals.py` refits the same models and only resamples the test storms; a second run writes the same interval files. `06_operational.py` writes the recall at a threshold fixed on the training seasons; a second run matches the first.
+`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`. `05_intervals.py` refits the same models and only resamples the test storms; a second run writes the same interval files. `06_operational.py` writes the recall at a threshold fixed on the training seasons; a second run matches the first. `07_calibration.py` writes the reliability figure; a second run matches the first.
 
 ## Design
 
@@ -92,6 +94,14 @@ Trained on seasons 1945–2012 (35,519 rows, 1,823 storms), tested on 2013–202
 | Logistic regression | 0.6898 | 0.529 | 0.084 | 0.569 |
 | Random forest | 0.5122 | 0.577 | 0.087 | 0.616 |
 | Gradient boosting | 0.1617 | 0.574 | 0.085 | 0.599 |
+
+### Calibration (`07_calibration.py`)
+
+Raw scores are not all usable as probabilities. Logistic regression and random forest use balanced class weights, so a high score is not the chance of RI: both curves sit below the diagonal in `figs/calibration.png`. Brier scores on the test seasons are 0.159 and 0.090. Predicting the test RI rate for every row scores 0.088, so logistic regression is worse than that constant and random forest is no better. Gradient boosting is not reweighted. Its curve follows the diagonal and its Brier score is 0.069.
+
+An isotonic map, fit on 2009-2012 scores from a model fit through 2008, brings all three Brier scores to 0.069-0.072. The base model is not refit through 2012, because that would change the scores the map was built for, and the headline metrics are left as they are. On this holdout model the map does change ranking: isotonic ties many scores, PR-AUC falls by 0.029-0.045, and random-forest recall at a 10% false-alarm rate falls by 0.064. ROC-AUC falls by less than 0.01. The chart draws bins with at least 20 test rows; every bin's count is in `results/calibration_bins.csv`.
+
+![Reliability of raw and isotonic scores on the test seasons](figs/calibration.png)
 
 The resampling is by storm, not by row: rows of one storm are 6 hours apart and their 24 h label windows overlap, so the effective sample is the 341 test storms rather than the 6,077 rows. `05_intervals.py` fits each model once and redraws test storms with replacement 1,000 times (`SEED`). The 95% intervals are percentiles of that distribution. Paired gaps share a draw. Bounds in the files keep 4 decimals, because one upper bound is -0.0003 and would print as 0.000 at 3 decimals.
 

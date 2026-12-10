@@ -1,0 +1,10 @@
+model,scores,roc_auc,pr_auc,recall_at_10fpr,brier
+logistic_regression,reported_raw,0.851,0.405,0.569,0.159
+logistic_regression,holdout_raw,0.851,0.406,0.574,0.159
+logistic_regression,holdout_calibrated,0.847,0.361,0.561,0.072
+random_forest,reported_raw,0.868,0.459,0.616,0.090
+random_forest,holdout_raw,0.868,0.456,0.603,0.091
+random_forest,holdout_calibrated,0.864,0.426,0.539,0.069
+gradient_boosting,reported_raw,0.875,0.468,0.599,0.069
+gradient_boosting,holdout_raw,0.872,0.456,0.591,0.070
+gradient_boosting,holdout_calibrated,0.864,0.417,0.588,0.069
