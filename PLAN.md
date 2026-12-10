@@ -16,6 +16,7 @@ IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/result
                                              \-> 05_intervals.py -> results/intervals.csv, results/rolling_intervals.csv
                                              \-> 06_operational.py -> results/operational_recall.csv
                                              \-> 07_calibration.py -> results/calibration.csv, figs/calibration.png
+                                             \-> 08_environment.py -> data/samples_env.csv -> 09_env_models.py -> results/env_*.csv, figs/env_pr_curve.png
 ```
 
 `common.py` is imported by `01_prep.py`, `02_models.py`, `03_rolling.py` and `04_errors.py`; `04_errors.py` also reuses the split and models from `02_models.py`; `01_prep.py` imports `FEATURES` from it.
@@ -32,6 +33,8 @@ IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/result
 | `05_intervals.py` | `data/samples.csv` | `results/intervals.csv`, `results/rolling_intervals.csv` | storm bootstrap of the fitted models; headline tables unchanged | Karl |
 | `06_operational.py` | `data/samples.csv` | `results/operational_recall.csv` | 10% false-alarm threshold fixed on training folds, applied to the test seasons | Karl |
 | `07_calibration.py` | `data/samples.csv` | `results/calibration.csv`, `figs/calibration.png` | reliability curve and Brier score; isotonic map fit on 2009-2012 | Karl |
+| `08_environment.py` | `data/samples.csv`, OISST and NCEP/NCAR subsets | `data/samples_env.csv` | previous-day SST, 200-850 hPa shear, mid-level humidity, 500 km means; grids not committed | Karl |
+| `09_env_models.py` | `data/samples_env.csv` | `results/env_results.csv`, `results/env_onset.csv`, `results/env_rolling.csv`, `results/env_intervals.csv`, `results/env_operational.csv`, `figs/env_pr_curve.png` | track-only and track-plus-environment, both tuned on 2009-2012; does not rewrite `results.csv` | Karl |
 
 ## Steps
 
@@ -66,6 +69,8 @@ Headline settings are `TUNED_SETTINGS` in `02_models.py`, chosen on 2009–2012 
 
 Reference run from the plan (ROC-AUC / PR-AUC): logistic 0.851 / 0.405, forest 0.868 / 0.460, boosting 0.877 / 0.465, persistence 0.819 / 0.321. Report whatever the final scripts produce, not these. The fixed-settings forest on the current test is 0.868 / 0.459 (`results/results_fixed.csv`).
 
+The environmental comparison has its own settings in `CHOSEN` (`09_env_models.py`), chosen with the same grid and the same 2009–2012 rule on the rows that have SST, shear and humidity. `TUNED_SETTINGS` is not those winners. `python 09_env_models.py --search` does not score 2013–2024. The normal run does not search again.
+
 ## Rolling-origin check
 
 Cut years 2000, 2004, 2008, 2012, 2016. Train on seasons up to the cut, test on the next 4 seasons. Plot PR-AUC per block next to the block's RI base rate.
@@ -77,6 +82,7 @@ Cut years 2000, 2004, 2008, 2012, 2016. Train on seasons up to the cut, test on 
 - Split by season, never by shuffled rows.
 - Model settings are chosen on 2009–2012, stored in `TUNED_SETTINGS`, and not tuned on the test seasons.
 - FEATURES, TRAIN_END and SEED live only in `common.py`.
+- Environmental fields are means at or before the sample time. They are not added to `FEATURES`.
 - Only small files are committed; `data/` is regenerated with one command.
 
 ## Git workflow
