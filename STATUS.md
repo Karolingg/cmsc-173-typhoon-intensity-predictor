@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-09
+Last updated: 2026-12-11
 
 Backlog: [GitHub issues](https://github.com/Karolingg/cmsc-173-typhoon-intensity-predictor/issues)
 
@@ -14,13 +14,17 @@ Backlog: [GitHub issues](https://github.com/Karolingg/cmsc-173-typhoon-intensity
 | Error analysis | `04_errors.py` | Karl | Done (PR #26): prints the numbers in `docs/error_analysis.md` | |
 | Results in README | `README.md` | Karl, Arnine | Done (PRs #23, #24) | |
 | Pinned environment | `requirements.txt` | Kyle (done by Karl) | Done (PR #25): pandas 3.1.2, numpy 2.5.5, scikit-learn 1.9.1, matplotlib 3.11.2, Python 3.12+ | |
-| Team decisions | `DECISIONS.md` | All | Done (#17): entries 15-20 | |
-| Integration | | Kyle | Done (#20): fresh clone, pinned install, all four stages rerun; CSVs match exactly, figures match visually, and `04_errors.py` matches `docs/error_analysis.md` | |
+| Team decisions | `DECISIONS.md` | All | Done (#17): entries 15-20; entry 21 with PR #34 | |
+| Integration | | Kyle | Done (#20, PR #33): fresh clone, pinned install, all four stages rerun; CSVs match exactly, figures match visually, and `04_errors.py` matches `docs/error_analysis.md` | |
 
 ## Next
 
-1. Kyle: merge `final-integration` into `main`, then close #20.
-2. Arnine: #31 and #32 done (PR #34); finish the deck in `slides/` and run the two timed rehearsals (PLAN.md step 8).
+Every issue in the original plan is closed. What remains is the presentation (not tracked as issues):
+
+1. Present from Karl's copy of the Canva deck ("Copy of CMSC 173"), and export it as a PDF to `slides/` after the talk.
+2. Everyone: prepare for the 5-minute Q&A on every stage.
+
+Post-presentation improvements are tracked in #45 (#36-#44). None of them block the talk.
 
 ## Blockers
 
