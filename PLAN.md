@@ -26,8 +26,8 @@ IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/result
 |---|---|---|---|---|
 | `common.py` | none | none | FEATURES, TRAIN_END=2012, SEED=0, `load_samples()`, `recall_at_fpr()`, `threshold_at_fpr()` | Kyle |
 | `01_prep.py` | IBTrACS WP CSV (downloads if missing) | `data/samples.csv` | main track, 6-hourly rows, per-storm shifts, exact 24 h gap, RI label | Kyle |
-| `02_models.py` | `data/samples.csv` | `results/results.csv`, `figs/pr_curve.png` | time split, 3 models plus baseline in a dict, three metrics, PR plot | Karl |
-| `03_rolling.py` | `data/samples.csv` | `results/rolling.csv`, `figs/rolling.png` | loop over cut years, boosting vs persistence, PR-AUC against base rate | Arnine |
+| `02_models.py` | `data/samples.csv` | `results/results.csv`, `figs/pr_curve.png` | time split, 3 models plus persistence and climatology, three metrics, PR plot | Karl |
+| `03_rolling.py` | `data/samples.csv` | `results/rolling.csv`, `figs/rolling.png` | loop over cut years, boosting vs persistence and climatology, PR-AUC against base rate | Arnine |
 | `04_errors.py` | `data/samples.csv` | none (prints) | missed RI cases at 10% FPR, false alarms, permutation importance | Karl |
 | `05_intervals.py` | `data/samples.csv` | `results/intervals.csv`, `results/rolling_intervals.csv` | storm bootstrap of the fitted models; headline tables unchanged | Karl |
 | `06_operational.py` | `data/samples.csv` | `results/operational_recall.csv` | 10% false-alarm threshold fixed on training folds, applied to the test seasons | Karl |
@@ -108,7 +108,7 @@ Cut years 2000, 2004, 2008, 2012, 2016. Train on seasons up to the cut, test on 
 ## Final checklist
 
 - [ ] Scripts run top to bottom from the raw CSV.
-- [ ] Results table has persistence, logistic regression, random forest and gradient boosting.
+- [ ] Results table has persistence, climatology, logistic regression, random forest and gradient boosting.
 - [ ] PR curve and rolling plot have base rates labelled.
 - [ ] Limits slide lists the three caveats.
 - [ ] Two timed rehearsals under 10 minutes; everyone can explain every stage.

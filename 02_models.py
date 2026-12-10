@@ -27,8 +27,15 @@ DISPLAY_NAMES = {
     "logistic_regression": "Logistic regression",
     "random_forest": "Random forest",
     "gradient_boosting": "Gradient boosting",
+    "climatology": "Climatology (latitude, month, wind)",
 }
-SERIES_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"]
+# Violet is the fifth series. It stays clear of the blue, orange, green and gold already used.
+CLIMATOLOGY_COLOR = "#7c3aed"
+SERIES_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", CLIMATOLOGY_COLOR]
+MIN_CELL = 40
+LAT_BAND_DEGREES = 5
+WIND_EDGES = [0, 35, 64, 100]
+WIND_LABELS = ["<35", "35-63", "64-99"]
 INK_PRIMARY = "#191919"
 INK_SECONDARY = "#666666"
 GRIDLINE = "#e7e7e7"
@@ -50,6 +57,53 @@ def describe(name: str, part: pd.DataFrame) -> None:
 
 def persistence_scores(test: pd.DataFrame) -> pd.Series:
     return test.dw24
+
+
+def climatology_frame(frame: pd.DataFrame) -> pd.DataFrame:
+    wind_band = pd.cut(frame.USA_WIND, bins=WIND_EDGES, labels=WIND_LABELS, right=False)
+    if wind_band.isna().any():
+        raise ValueError("USA_WIND falls outside the climatology bands <35, 35-63 and 64-99 kt")
+    return pd.DataFrame(
+        {
+            "lat_band": (np.floor(frame.LAT.to_numpy() / LAT_BAND_DEGREES) * LAT_BAND_DEGREES).astype(int),
+            "month": frame.month.to_numpy().astype(int),
+            "wind_band": wind_band.astype(str).to_numpy(),
+        },
+        index=frame.index,
+    )
+
+
+def climatology_scores(train: pd.DataFrame, test: pd.DataFrame) -> np.ndarray:
+    """Training RI rate of the test row's latitude band, month and wind band.
+
+    A cell with fewer than MIN_CELL training rows falls back, in order, to latitude and wind,
+    then wind alone, then the training RI rate. The minimum is fixed from the training cells
+    (their median size is about 50), not from the test scores.
+    """
+    train_cells = climatology_frame(train)
+    test_cells = climatology_frame(test)
+    train_cells["RI"] = train.RI.to_numpy()
+    scores = np.full(len(test), float(train.RI.mean()))
+    source = np.full(len(test), "global", dtype=object)
+    levels = (
+        (["wind_band"], "wind"),
+        (["lat_band", "wind_band"], "lat_wind"),
+        (["lat_band", "month", "wind_band"], "lat_month_wind"),
+    )
+    for keys, label in levels:
+        grouped = train_cells.groupby(keys, observed=True).RI.agg(rate="mean", n="size")
+        grouped = grouped[grouped.n >= MIN_CELL]
+        index = pd.MultiIndex.from_frame(test_cells[keys]) if len(keys) > 1 else test_cells[keys[0]]
+        rates = grouped.rate.reindex(index)
+        ok = rates.notna().to_numpy()
+        scores[ok] = rates.to_numpy()[ok]
+        source[ok] = label
+    counts = pd.Series(source).value_counts().to_dict()
+    print(
+        "climatology fallback: "
+        + ", ".join(f"{label} {counts.get(label, 0)}" for label in ("lat_month_wind", "lat_wind", "wind", "global"))
+    )
+    return scores
 
 
 def evaluate(y_true: pd.Series, scores: np.ndarray) -> dict[str, float]:
@@ -137,6 +191,7 @@ def main() -> None:
     describe("test", test)
 
     scores = score_all(train, test)
+    scores["climatology"] = climatology_scores(train, test)
 
     table = results_table(test.RI, scores)
     RESULTS_PATH.parent.mkdir(exist_ok=True)
