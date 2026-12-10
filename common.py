@@ -20,3 +20,14 @@ def load_samples(path: str = "data/samples.csv") -> pd.DataFrame:
 def recall_at_fpr(y_true: np.ndarray, scores: np.ndarray, max_fpr: float = 0.10) -> float:
     fpr, tpr, _ = roc_curve(y_true, scores)
     return float(tpr[fpr <= max_fpr].max())
+
+
+def threshold_at_fpr(y_true: np.ndarray, scores: np.ndarray, max_fpr: float = 0.10) -> float:
+    """Threshold for the largest recall whose false-alarm rate is still at most max_fpr.
+
+    Same point on the ROC curve as recall_at_fpr. Higher scores are treated as more likely RI.
+    """
+    fpr, tpr, thresholds = roc_curve(y_true, scores)
+    allowed = np.where(fpr <= max_fpr)[0]
+    best = allowed[np.argmax(tpr[allowed])]
+    return float(thresholds[best])

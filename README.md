@@ -21,6 +21,7 @@ common.py          shared constants (FEATURES, TRAIN_END, SEED) and helpers
 03_rolling.py      data/samples.csv -> results/rolling.csv, figs/rolling.png
 04_errors.py       data/samples.csv -> printed error analysis (docs/error_analysis.md)
 05_intervals.py    data/samples.csv -> results/intervals.csv, results/rolling_intervals.csv
+06_operational.py  data/samples.csv -> results/operational_recall.csv
 data/              raw CSV and samples.csv (git-ignored, regenerate with 01_prep.py)
 results/           small CSV tables for the slides (committed)
 figs/              PNG figures for the slides (committed)
@@ -48,9 +49,10 @@ python 02_models.py
 python 03_rolling.py
 python 04_errors.py
 python 05_intervals.py
+python 06_operational.py
 ```
 
-`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`. `05_intervals.py` refits the same models and only resamples the test storms; a second run writes the same interval files.
+`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`. `05_intervals.py` refits the same models and only resamples the test storms; a second run writes the same interval files. `06_operational.py` writes the recall at a threshold fixed on the training seasons; a second run matches the first.
 
 ## Design
 
@@ -81,6 +83,15 @@ Trained on seasons 1945–2012 (35,519 rows, 1,823 storms), tested on 2013–202
 - All three models beat persistence on every metric. At the same 10% false-alarm rate they catch 57–62% of RI cases, against 39% for persistence.
 - Random forest and gradient boosting are effectively tied: each leads on a different metric by about 0.01–0.02, and their warnings agree on 96% of test rows.
 - Gradient boosting mostly recognises RI that is already underway: recall is 79% when a storm has gained 20 kt or more in the past 24 h, but 9–12% when it has not started intensifying. Details in [`docs/error_analysis.md`](docs/error_analysis.md).
+
+`recall_at_10fpr` is the comparison metric: its threshold is chosen on the test seasons, so the models are ranked at the same 10% false-alarm rate. The operational estimate fixes the threshold first, on 5-fold out-of-fold scores within the training seasons (grouped by storm), and then applies that threshold to 2013-2024. The test false-alarm rate is not 10%. Persistence has no fit; its score is `dw24`, which moves in 5 kt steps, so 25 kt is the cut that stays at or under 10% on the training seasons (6.7%; 20 kt is already 12.9%).
+
+| Model | Threshold | Operational recall | Operational false-alarm rate | Comparison recall |
+|---|---|---|---|---|
+| Persistence (24 h wind change) | 25 kt | 0.392 | 0.062 | 0.392 |
+| Logistic regression | 0.6898 | 0.529 | 0.084 | 0.569 |
+| Random forest | 0.5122 | 0.577 | 0.087 | 0.616 |
+| Gradient boosting | 0.1617 | 0.574 | 0.085 | 0.599 |
 
 The resampling is by storm, not by row: rows of one storm are 6 hours apart and their 24 h label windows overlap, so the effective sample is the 341 test storms rather than the 6,077 rows. `05_intervals.py` fits each model once and redraws test storms with replacement 1,000 times (`SEED`). The 95% intervals are percentiles of that distribution. Paired gaps share a draw. Bounds in the files keep 4 decimals, because one upper bound is -0.0003 and would print as 0.000 at 3 decimals.
 
@@ -154,6 +165,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 - `TRAIN_END = 2012` and `SEED = 0`
 - `load_samples()`: returns `data/samples.csv` as a DataFrame
 - `recall_at_fpr(y_true, scores, max_fpr=0.10)`: returns the best recall while the false-alarm rate stays at most `max_fpr`
+- `threshold_at_fpr(y_true, scores, max_fpr=0.10)`: the score threshold at that same point
 
 **`results/results.csv`** (Karl to Arnine): scores on the test seasons, 2013 onward.
 

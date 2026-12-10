@@ -14,6 +14,7 @@ IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/result
                                              \-> 03_rolling.py -> results/rolling.csv, figs/rolling.png -> slides
                                              \-> 04_errors.py  -> printed numbers -> docs/error_analysis.md
                                              \-> 05_intervals.py -> results/intervals.csv, results/rolling_intervals.csv
+                                             \-> 06_operational.py -> results/operational_recall.csv
 ```
 
 `common.py` is imported by `01_prep.py`, `02_models.py`, `03_rolling.py` and `04_errors.py`; `04_errors.py` also reuses the split and models from `02_models.py`; `01_prep.py` imports `FEATURES` from it.
@@ -22,12 +23,13 @@ IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/result
 
 | File | Reads | Writes | Key logic | Owner |
 |---|---|---|---|---|
-| `common.py` | none | none | FEATURES, TRAIN_END=2012, SEED=0, `load_samples()`, `recall_at_fpr()` | Kyle |
+| `common.py` | none | none | FEATURES, TRAIN_END=2012, SEED=0, `load_samples()`, `recall_at_fpr()`, `threshold_at_fpr()` | Kyle |
 | `01_prep.py` | IBTrACS WP CSV (downloads if missing) | `data/samples.csv` | main track, 6-hourly rows, per-storm shifts, exact 24 h gap, RI label | Kyle |
 | `02_models.py` | `data/samples.csv` | `results/results.csv`, `figs/pr_curve.png` | time split, 3 models plus baseline in a dict, three metrics, PR plot | Karl |
 | `03_rolling.py` | `data/samples.csv` | `results/rolling.csv`, `figs/rolling.png` | loop over cut years, boosting vs persistence, PR-AUC against base rate | Arnine |
 | `04_errors.py` | `data/samples.csv` | none (prints) | missed RI cases at 10% FPR, false alarms, permutation importance | Karl |
 | `05_intervals.py` | `data/samples.csv` | `results/intervals.csv`, `results/rolling_intervals.csv` | storm bootstrap of the fitted models; headline tables unchanged | Karl |
+| `06_operational.py` | `data/samples.csv` | `results/operational_recall.csv` | 10% false-alarm threshold fixed on training folds, applied to the test seasons | Karl |
 
 ## Steps
 
@@ -77,7 +79,7 @@ Cut years 2000, 2004, 2008, 2012, 2016. Train on seasons up to the cut, test on 
 
 - Branches: `prep` (Kyle), `models` (Karl), `rolling` (Arnine). Merge into `main` when the stage runs end to end.
 - Agree on the `samples.csv` columns first; it is the only hand-off between stages.
-- Before the final merge, run `python 01_prep.py && python 02_models.py && python 03_rolling.py && python 04_errors.py && python 05_intervals.py` from a fresh clone. Run `05_intervals.py` twice: the interval files must match.
+- Before the final merge, run `python 01_prep.py && python 02_models.py && python 03_rolling.py && python 04_errors.py && python 05_intervals.py && python 06_operational.py` from a fresh clone. Run `05_intervals.py` and `06_operational.py` twice: the new files must match.
 
 ## Presentation (10 minutes)
 
