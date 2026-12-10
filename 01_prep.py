@@ -32,8 +32,6 @@ RAW_URL = (
 
 RAW_COLUMNS = ["SID", "SEASON", "ISO_TIME", "LAT", "LON", "USA_WIND", "DIST2LAND", "TRACK_TYPE"]
 
-# Newest season with finalized best tracks. The downloaded file can already list later
-# seasons, so pin it here and the sample table stays the same between runs (DECISIONS.md 20).
 LAST_SEASON = 2024
 
 SYNOPTIC_HOURS = (0, 6, 12, 18)  # keep a regular 6 h step, so 4 rows = 24 h
@@ -83,8 +81,6 @@ def load_raw(path: Path = RAW_PATH) -> pd.DataFrame:
 
 
 def build_samples(raw: pd.DataFrame) -> pd.DataFrame:
-    # Provisional seasons are dropped before the row filters, so the sample table and
-    # every table built from it stay fixed while a season is still being revised.
     in_range = raw["SEASON"].le(LAST_SEASON)
     print(f"Dropped {int((~in_range).sum()):,} rows from seasons after {LAST_SEASON}")
 
@@ -174,9 +170,13 @@ def plot_ri_by_season(samples: pd.DataFrame, path: Path = SEASON_FIGURE_PATH) ->
     ax.plot(rates.index, rates.to_numpy(), color=LINE_COLOR, linewidth=1.8)
 
     ax.set_xlim(rates.index.min() - 1, rates.index.max() + 1)
-    ax.set_ylim(0, rates.max() * 1.15)
-    first_tick = -(-int(rates.index.min()) // 10) * 10  # round the first decade up
-    ax.set_xticks(range(first_tick, int(rates.index.max()) + 1, 10))
+    top = rates.max() * 1.15
+    ax.set_ylim(0, top)
+    label_style = {"y": top * 0.97, "va": "top", "fontsize": 9, "color": INK_SECONDARY}
+    ax.text(split - 1, s="Train", ha="right", **label_style)
+    ax.text(split + 1, s="Test", ha="left", **label_style)
+    first_decade = -(-int(rates.index.min()) // 10) * 10
+    ax.set_xticks(range(first_decade, int(rates.index.max()) + 1, 10))
     ax.yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
     ax.set_xlabel("Season", color=INK_SECONDARY, fontsize=11)
     ax.set_ylabel("RI rate (% of samples in season)", color=INK_SECONDARY, fontsize=11)
@@ -208,13 +208,12 @@ def plot_ri_by_season(samples: pd.DataFrame, path: Path = SEASON_FIGURE_PATH) ->
 def plot_ri_by_month(samples: pd.DataFrame, path: Path = MONTH_FIGURE_PATH) -> None:
     """RI rate per month (bars), with the sample count labelled on each bar (issue #8)."""
     stats = samples.groupby("month")["RI"].agg(["mean", "size"])
-    months = list(range(1, 13))  # every month, even one without samples
+    months = list(range(1, 13))
     rates = stats["mean"].reindex(months)
     counts = stats["size"].reindex(months).fillna(0).astype(int)
 
     fig, ax = plt.subplots(figsize=(8, 5.5))
     bars = ax.bar(months, rates, color=LINE_COLOR, width=0.7)
-    # The count sits on top of its bar; there is no second y-axis for it.
     for bar, count in zip(bars, counts):
         ax.annotate(
             f"n={count:,}",
