@@ -20,6 +20,7 @@ common.py          shared constants (FEATURES, TRAIN_END, SEED) and helpers
 02_models.py       data/samples.csv -> results/results.csv, figs/pr_curve.png
 03_rolling.py      data/samples.csv -> results/rolling.csv, figs/rolling.png
 04_errors.py       data/samples.csv -> printed error analysis (docs/error_analysis.md)
+05_intervals.py    data/samples.csv -> results/intervals.csv, results/rolling_intervals.csv
 data/              raw CSV and samples.csv (git-ignored, regenerate with 01_prep.py)
 results/           small CSV tables for the slides (committed)
 figs/              PNG figures for the slides (committed)
@@ -46,9 +47,10 @@ python 01_prep.py
 python 02_models.py
 python 03_rolling.py
 python 04_errors.py
+python 05_intervals.py
 ```
 
-`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`.
+`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`. `05_intervals.py` refits the same models and only resamples the test storms; a second run writes the same interval files.
 
 ## Design
 
@@ -65,7 +67,7 @@ python 04_errors.py
 
 ### Model comparison (`02_models.py`)
 
-Trained on seasons 1945–2012, tested on 2013–2024 (6,077 rows from 341 storms). The test RI rate is 9.8%, which is the PR-AUC of a model with no skill.
+Trained on seasons 1945–2012 (35,519 rows, 1,823 storms), tested on 2013–2024 (6,077 rows, 341 storms). The test RI rate is 9.8%, which is the PR-AUC of a model with no skill.
 
 | Model | ROC-AUC | PR-AUC | Recall at 10% false-alarm rate |
 |---|---|---|---|
@@ -80,24 +82,36 @@ Trained on seasons 1945–2012, tested on 2013–2024 (6,077 rows from 341 storm
 - Random forest and gradient boosting are effectively tied: each leads on a different metric by about 0.01–0.02, and their warnings agree on 96% of test rows.
 - Gradient boosting mostly recognises RI that is already underway: recall is 79% when a storm has gained 20 kt or more in the past 24 h, but 9–12% when it has not started intensifying. Details in [`docs/error_analysis.md`](docs/error_analysis.md).
 
+The resampling is by storm, not by row: rows of one storm are 6 hours apart and their 24 h label windows overlap, so the effective sample is the 341 test storms rather than the 6,077 rows. `05_intervals.py` fits each model once and redraws test storms with replacement 1,000 times (`SEED`). The 95% intervals are percentiles of that distribution. Paired gaps share a draw. Bounds in the files keep 4 decimals, because one upper bound is -0.0003 and would print as 0.000 at 3 decimals.
+
+| Comparison | ROC-AUC | PR-AUC | Recall at 10% false-alarm rate |
+|---|---|---|---|
+| Logistic regression - persistence | 0.032 (0.0172 to 0.0475) | 0.084 (0.0582 to 0.1105) | 0.177 (0.1188 to 0.2284) |
+| Random forest - persistence | 0.049 (0.0298 to 0.0703) | 0.138 (0.0958 to 0.1896) | 0.224 (0.1635 to 0.2908) |
+| Gradient boosting - persistence | 0.055 (0.0372 to 0.0765) | 0.147 (0.1034 to 0.1957) | 0.207 (0.1491 to 0.2721) |
+| Random forest - gradient boosting | -0.006 (-0.0125 to -0.0003) | -0.009 (-0.0352 to 0.0222) | 0.017 (-0.0183 to 0.0555) |
+
+Every model's gain over persistence excludes zero on all three metrics. Random forest minus gradient boosting excludes zero only for ROC-AUC, and only by 0.0003 at the top end. The PR-AUC and recall intervals include zero, so the 0.01–0.02 gap between those two models is a tie. Each model's own interval, and the storm counts, are in `results/intervals.csv`.
+
 ### Rolling-origin check (`03_rolling.py`)
 
 Gradient boosting (same settings as above) against persistence, trained on every season up to each cut and tested on the next 4 seasons. The base rate is each block's RI rate, the PR-AUC of a model with no skill.
 
-| Test seasons | Test rows | Base rate | Boosting PR-AUC | Persistence PR-AUC | Boosting recall at 10% FPR | Persistence recall at 10% FPR | Boosting ROC-AUC | Persistence ROC-AUC |
-|---|---|---|---|---|---|---|---|---|
-| 2001–2004 | 2,347 | 9.2% | 0.280 | 0.216 | 0.428 | 0.312 | 0.809 | 0.778 |
-| 2005–2008 | 1,730 | 12.3% | 0.463 | 0.372 | 0.596 | 0.404 | 0.871 | 0.807 |
-| 2009–2012 | 1,819 | 7.7% | 0.428 | 0.232 | 0.643 | 0.357 | 0.854 | 0.798 |
-| 2013–2016 | 2,054 | 11.6% | 0.526 | 0.413 | 0.643 | 0.433 | 0.887 | 0.828 |
-| 2017–2020 | 2,204 | 8.5% | 0.450 | 0.248 | 0.615 | 0.342 | 0.893 | 0.829 |
-| 2021–2024 | 1,819 | 9.3% | 0.414 | 0.309 | 0.556 | 0.391 | 0.844 | 0.796 |
+| Test seasons | Test rows | Test storms | Base rate | Boosting PR-AUC | Persistence PR-AUC | Boosting recall at 10% FPR | Persistence recall at 10% FPR | Boosting ROC-AUC | Persistence ROC-AUC |
+|---|---|---|---|---|---|---|---|---|---|
+| 2001–2004 | 2,347 | 122 | 9.2% | 0.280 | 0.216 | 0.428 | 0.312 | 0.809 | 0.778 |
+| 2005–2008 | 1,730 | 105 | 12.3% | 0.463 | 0.372 | 0.596 | 0.404 | 0.871 | 0.807 |
+| 2009–2012 | 1,819 | 103 | 7.7% | 0.428 | 0.232 | 0.643 | 0.357 | 0.854 | 0.798 |
+| 2013–2016 | 2,054 | 118 | 11.6% | 0.526 | 0.413 | 0.643 | 0.433 | 0.887 | 0.828 |
+| 2017–2020 | 2,204 | 122 | 8.5% | 0.450 | 0.248 | 0.615 | 0.342 | 0.893 | 0.829 |
+| 2021–2024 | 1,819 | 101 | 9.3% | 0.414 | 0.309 | 0.556 | 0.391 | 0.844 | 0.796 |
 
 ![PR-AUC per 4-season test block](figs/rolling.png)
 
 - Gradient boosting beats persistence in all six blocks on all three metrics, so the ranking from the 2012 split is not an accident of one cut. At a 10% false-alarm rate it catches 43–64% of RI cases per block, against 31–43% for persistence.
 - PR-AUC rises and falls with the block's RI rate, most clearly for persistence, so scores should be read against each block's own base rate rather than compared across blocks. ROC-AUC, which does not depend on the base rate, stays between 0.81 and 0.89 for boosting.
 - Boosting's lead is largest in the low-RI blocks (2009–2012 and 2017–2020, about +0.2 PR-AUC). The 2013–2016 block scores higher than the full 2013–2024 test above because it covers only 4 of those 12 seasons, and they had more RI.
+- The same storm bootstrap, for boosting minus persistence in each block, is in `results/rolling_intervals.csv`, with train and test row and storm counts on every row. The PR-AUC gain excludes zero in all six blocks. ROC-AUC includes zero in 2001–2004 (-0.0092 to 0.0685), and recall includes zero in 2021–2024 (-0.0455 to 0.2700). Every other block gap excludes zero.
 
 ## Caveats
 

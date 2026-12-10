@@ -24,7 +24,7 @@ Every issue in the original plan is closed. What remains is the presentation (no
 1. Present from Karl's copy of the Canva deck ("Copy of CMSC 173"), and export it as a PDF to `slides/` after the talk.
 2. Everyone: prepare for the 5-minute Q&A on every stage.
 
-Post-presentation improvements are tracked in #45 (#36-#44). None of them block the talk.
+Post-presentation improvements are tracked in #45 (#36-#44). #36 is done: storm-level intervals in `results/intervals.csv` and `results/rolling_intervals.csv`. None of them block the talk.
 
 ## Blockers
 
