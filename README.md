@@ -71,7 +71,7 @@ Trained on seasons 1945–2012, tested on 2013–2024 (6,077 rows from 341 storm
 |---|---|---|---|
 | Persistence (24 h wind change) | 0.819 | 0.321 | 0.392 |
 | Logistic regression | 0.851 | 0.405 | 0.569 |
-| Random forest | 0.868 | 0.460 | 0.620 |
+| Random forest | 0.868 | 0.459 | 0.616 |
 | Gradient boosting | 0.875 | 0.468 | 0.599 |
 
 ![Precision-recall curves on the test seasons](figs/pr_curve.png)
@@ -168,7 +168,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 
 **Deck in `slides/`** (Arnine to the team): 10 minutes covering the problem, data and split, models, results (`results.csv` table and `pr_curve.png`), rolling check (`rolling.png`), and limits and conclusion, with backup slides for statistics and Q&A.
 
-**Final integration** (Kyle to the team): from a fresh clone of `main`, `python 01_prep.py && python 02_models.py && python 03_rolling.py` regenerates `results/results.csv`, `figs/pr_curve.png`, `results/rolling.csv` and `figs/rolling.png`, and `python 04_errors.py` prints the same numbers as `docs/error_analysis.md`.
+**Final integration** (Kyle to the team): from a fresh clone of `main`, `python 01_prep.py && python 02_models.py && python 03_rolling.py` regenerates `results/results.csv`, `figs/pr_curve.png`, `results/rolling.csv` and `figs/rolling.png`. The CSVs must match the committed ones (a different machine can change at most the last digit of a score; the committed values stay) and the figures must match visually, since PNG bytes differ between machines. `python 04_errors.py` must also print the same numbers as `docs/error_analysis.md`.
 
 ### Kyle: data prep and integration
 
@@ -177,7 +177,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 - Sanity checks: about 41,600 samples from about 2,160 storms; RI rate near 7.5% overall, 7.1% in training, 9.8% in test. Confirm the 24 h gap filter removes rows where a record skips time.
 - Quick EDA in `01_prep.py`: RI rate by season and by month and class balance (2 sanity plots saved to `figs/`).
 - Share the `samples.csv` column list early so Karl and Arnine can start against a copy.
-- Final integration: run `python 01_prep.py && python 02_models.py && python 03_rolling.py` from a fresh clone, confirm the tables and figures regenerate, then merge into `main`.
+- Final integration: run `python 01_prep.py && python 02_models.py && python 03_rolling.py` from a fresh clone, confirm the CSVs match exactly and the figures match visually, then merge into `main`.
 
 ### Karl: models and metrics
 
