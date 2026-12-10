@@ -48,13 +48,13 @@ python 03_rolling.py
 python 04_errors.py
 ```
 
-`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`.
+`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`.
 
 ## Design
 
 | Item | Choice |
 |---|---|
-| Data | NOAA IBTrACS v04r01 West Pacific, main track, 6-hourly rows, JTWC wind (`USA_WIND`) |
+| Data | NOAA IBTrACS v04r01 West Pacific, main track, 6-hourly rows, JTWC wind (`USA_WIND`), seasons through 2024 (`LAST_SEASON` in `01_prep.py`) |
 | Label | RI = 1 if wind rises by 30 kt or more over the next 24 h (exact 24 h gap, current wind below 100 kt) |
 | Features | LAT, LON, USA_WIND, DIST2LAND, wind change over 6/12/24 h, position change over 6 h, month |
 | Split | Train on seasons through 2012, test on 2013 onward; rolling-origin check over 4-season blocks |
@@ -170,7 +170,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 
 **Deck in `slides/`** (Arnine to the team): 10 minutes covering the problem, data and split, models, results (`results.csv` table and `pr_curve.png`), rolling check (`rolling.png`), and limits and conclusion, with backup slides for statistics and Q&A.
 
-**Final integration** (Kyle to the team): from a fresh clone of `main`, `python 01_prep.py && python 02_models.py && python 03_rolling.py` regenerates `results/results.csv`, `figs/pr_curve.png`, `results/rolling.csv` and `figs/rolling.png`, and `python 04_errors.py` prints the same numbers as `docs/error_analysis.md`.
+**Final integration** (Kyle to the team): from a fresh clone of `main`, `python 01_prep.py && python 02_models.py && python 03_rolling.py` regenerates `results/results.csv`, `figs/pr_curve.png`, `results/rolling.csv` and `figs/rolling.png`. The CSVs must match the committed ones (a different machine can change at most the last digit of a score; the committed values stay) and the figures must match visually, since PNG bytes differ between machines. `python 04_errors.py` must also print the same numbers as `docs/error_analysis.md`.
 
 ### Kyle: data prep and integration
 
@@ -179,7 +179,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 - Sanity checks: about 41,600 samples from about 2,160 storms; RI rate near 7.5% overall, 7.1% in training, 9.8% in test. Confirm the 24 h gap filter removes rows where a record skips time.
 - Quick EDA in `01_prep.py`: RI rate by season and by month and class balance (2 sanity plots saved to `figs/`).
 - Share the `samples.csv` column list early so Karl and Arnine can start against a copy.
-- Final integration: run `python 01_prep.py && python 02_models.py && python 03_rolling.py` from a fresh clone, confirm the tables and figures regenerate, then merge into `main`.
+- Final integration: run `python 01_prep.py && python 02_models.py && python 03_rolling.py` from a fresh clone, confirm the CSVs match exactly and the figures match visually, then merge into `main`.
 
 ### Karl: models and metrics
 
