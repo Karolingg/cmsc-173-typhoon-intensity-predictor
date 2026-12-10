@@ -17,8 +17,8 @@ requirements.txt   Python dependencies
 .gitignore         keeps data CSVs and local clutter out of git
 common.py          shared constants (FEATURES, TRAIN_END, SEED) and helpers
 01_prep.py         raw IBTrACS CSV -> data/samples.csv
-02_models.py       data/samples.csv -> results/results.csv, figs/pr_curve.png
-03_rolling.py      data/samples.csv -> results/rolling.csv, figs/rolling.png
+02_models.py       data/samples.csv -> results/results.csv, results/results_fixed.csv, figs/pr_curve.png
+03_rolling.py      data/samples.csv -> results/rolling.csv, results/rolling_fixed.csv, figs/rolling.png
 04_errors.py       data/samples.csv -> printed error analysis (docs/error_analysis.md)
 05_intervals.py    data/samples.csv -> results/intervals.csv, results/rolling_intervals.csv
 06_operational.py  data/samples.csv -> results/operational_recall.csv
@@ -54,7 +54,7 @@ python 06_operational.py
 python 07_calibration.py
 ```
 
-`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`. `05_intervals.py` refits the same models and only resamples the test storms; a second run writes the same interval files. `06_operational.py` writes the recall at a threshold fixed on the training seasons; a second run matches the first. `07_calibration.py` writes the reliability figure; a second run matches the first.
+`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `02_models.py` and `03_rolling.py` also write `results/results_fixed.csv` and `results/rolling_fixed.csv`, the same splits with the settings from before the 2009–2012 search. `python 02_models.py --search` rewrites `results/tuning.csv` from seasons through 2012 and does not score 2013–2024. The normal run uses the winners already stored in `TUNED_SETTINGS` and does not search again. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`. `05_intervals.py` refits the same models and only resamples the test storms; a second run writes the same interval files. `06_operational.py` writes the recall at a threshold fixed on the training seasons; a second run matches the first. `07_calibration.py` writes the reliability figure; a second run matches the first.
 
 ## Design
 
@@ -71,21 +71,32 @@ python 07_calibration.py
 
 ### Model comparison (`02_models.py`)
 
-Trained on seasons 1945–2012 (35,519 rows, 1,823 storms), tested on 2013–2024 (6,077 rows, 341 storms). The test RI rate is 9.8%, which is the PR-AUC of a model with no skill.
+Trained on seasons 1945–2012 (35,519 rows, 1,823 storms), tested on 2013–2024 (6,077 rows, 341 storms). The test RI rate is 9.8%, which is the PR-AUC of a model with no skill. Settings were chosen on 2009–2012 (fit through 2008, scored by validation PR-AUC) and the winners were refit on every season through 2012. The table below is that one test pass. `results/results_fixed.csv` is the same split with the settings from before the search.
 
 | Model | ROC-AUC | PR-AUC | Recall at 10% false-alarm rate |
 |---|---|---|---|
 | Persistence (24 h wind change) | 0.819 | 0.321 | 0.392 |
 | Logistic regression | 0.851 | 0.405 | 0.569 |
-| Random forest | 0.868 | 0.459 | 0.616 |
+| Random forest | 0.860 | 0.439 | 0.581 |
+| Gradient boosting | 0.875 | 0.468 | 0.599 |
+| Climatology (latitude, month, wind) | 0.790 | 0.273 | 0.386 |
+
+Fixed settings, same test seasons:
+
+| Model | ROC-AUC | PR-AUC | Recall at 10% false-alarm rate |
+|---|---|---|---|
+| Persistence (24 h wind change) | 0.819 | 0.321 | 0.392 |
+| Logistic regression (C=0.3) | 0.851 | 0.405 | 0.569 |
+| Random forest (min leaf 5, sqrt features) | 0.868 | 0.459 | 0.616 |
 | Gradient boosting | 0.875 | 0.468 | 0.599 |
 | Climatology (latitude, month, wind) | 0.790 | 0.273 | 0.386 |
 
 ![Precision-recall curves on the test seasons](figs/pr_curve.png)
 
-- All three models beat persistence on every metric. At the same 10% false-alarm rate they catch 57–62% of RI cases, against 39% for persistence.
+- All three tuned models beat persistence on every metric. At the same 10% false-alarm rate they catch 57–60% of RI cases, against 39% for persistence.
+- The search is the grid in `SEARCH` (`02_models.py`), written down before it ran, with every validation score in `results/tuning.csv`. Logistic `C` moved from 0.3 to 0.1 (validation PR-AUC 0.337 either way) and the test scores still round to 0.851 / 0.405 / 0.569. The forest moved from min leaf 5 and `max_features="sqrt"` to min leaf 10 and `max_features=1.0`: validation PR-AUC rose from 0.372 to 0.401, and test PR-AUC fell from 0.459 to 0.439. Gradient boosting's winner is the pre-search row (learning rate 0.05, 150 iterations, 31 leaf nodes), so its scores are unchanged. The settings were not edited after the test scores were seen.
 - Climatology scores each row with the training RI rate of its 5-degree latitude band, month and wind band (`<35`, `35-63`, `64-99` kt). A cell with fewer than 40 training rows falls back to latitude and wind, then wind alone. It has real ranking skill (PR-AUC 0.273 against the 0.098 base rate) but does not beat persistence (0.321). 5,814 of 6,077 test rows use the full cell. This is not the majority-class row rejected in `DECISIONS.md` entry 15: that score never ranks, and this one does.
-- Random forest and gradient boosting are effectively tied: each leads on a different metric by about 0.01–0.02, and their warnings agree on 96% of test rows.
+- Gradient boosting leads the tuned forest on ROC-AUC and PR-AUC, and those two gaps exclude zero in the storm bootstrap below. Recall at a 10% false-alarm rate is 0.599 against 0.581, and that gap includes zero. The two models still give the same warning on 95.4% of test rows. The fixed-settings forest was the near-tie from before the search (PR-AUC 0.459 against 0.468, recall 0.616 against 0.599).
 - Gradient boosting mostly recognises RI that is already underway: recall is 79% when a storm has gained 20 kt or more in the past 24 h, but 9–12% when it has not started intensifying. Details in [`docs/error_analysis.md`](docs/error_analysis.md).
 
 `recall_at_10fpr` is the comparison metric: its threshold is chosen on the test seasons, so the models are ranked at the same 10% false-alarm rate. The operational estimate fixes the threshold first, on 5-fold out-of-fold scores within the training seasons (grouped by storm), and then applies that threshold to 2013-2024. The test false-alarm rate is not 10%. Persistence has no fit; its score is `dw24`, which moves in 5 kt steps, so 25 kt is the cut that stays at or under 10% on the training seasons (6.7%; 20 kt is already 12.9%).
@@ -93,32 +104,32 @@ Trained on seasons 1945–2012 (35,519 rows, 1,823 storms), tested on 2013–202
 | Model | Threshold | Operational recall | Operational false-alarm rate | Comparison recall |
 |---|---|---|---|---|
 | Persistence (24 h wind change) | 25 kt | 0.392 | 0.062 | 0.392 |
-| Logistic regression | 0.6898 | 0.529 | 0.084 | 0.569 |
-| Random forest | 0.5122 | 0.577 | 0.087 | 0.616 |
+| Logistic regression | 0.6891 | 0.529 | 0.084 | 0.569 |
+| Random forest | 0.5965 | 0.539 | 0.085 | 0.581 |
 | Gradient boosting | 0.1617 | 0.574 | 0.085 | 0.599 |
 
 ### Calibration (`07_calibration.py`)
 
-Raw scores are not all usable as probabilities. Logistic regression and random forest use balanced class weights, so a high score is not the chance of RI: both curves sit below the diagonal in `figs/calibration.png`. Brier scores on the test seasons are 0.159 and 0.090. Predicting the test RI rate for every row scores 0.088, so logistic regression is worse than that constant and random forest is no better. Gradient boosting is not reweighted. Its curve follows the diagonal and its Brier score is 0.069.
+Raw scores are not all usable as probabilities. Logistic regression and random forest use balanced class weights, so a high score is not the chance of RI: both curves sit below the diagonal in `figs/calibration.png`. Brier scores on the test seasons are 0.159 and 0.104. Predicting the test RI rate for every row scores 0.088, so both are worse than that constant. Gradient boosting is not reweighted. Its curve follows the diagonal and its Brier score is 0.069.
 
-An isotonic map, fit on 2009-2012 scores from a model fit through 2008, brings all three Brier scores to 0.069-0.072. The base model is not refit through 2012, because that would change the scores the map was built for, and the headline metrics are left as they are. On this holdout model the map does change ranking: isotonic ties many scores, PR-AUC falls by 0.029-0.045, and random-forest recall at a 10% false-alarm rate falls by 0.064. ROC-AUC falls by less than 0.01. The chart draws bins with at least 20 test rows; every bin's count is in `results/calibration_bins.csv`.
+An isotonic map, fit on 2009-2012 scores from a model fit through 2008, brings all three Brier scores to 0.069-0.072. The base model is not refit through 2012, because that would change the scores the map was built for, and the headline metrics are left as they are. On this holdout model the map does change ranking: isotonic ties many scores and PR-AUC falls by 0.034-0.046. Random-forest recall at a 10% false-alarm rate falls by 0.002. ROC-AUC falls by less than 0.01. The chart draws bins with at least 20 test rows; every bin's count is in `results/calibration_bins.csv`.
 
 ![Reliability of raw and isotonic scores on the test seasons](figs/calibration.png)
 
-The resampling is by storm, not by row: rows of one storm are 6 hours apart and their 24 h label windows overlap, so the effective sample is the 341 test storms rather than the 6,077 rows. `05_intervals.py` fits each model once and redraws test storms with replacement 1,000 times (`SEED`). The 95% intervals are percentiles of that distribution. Paired gaps share a draw. Bounds in the files keep 4 decimals, because one upper bound is -0.0003 and would print as 0.000 at 3 decimals.
+The resampling is by storm, not by row: rows of one storm are 6 hours apart and their 24 h label windows overlap, so the effective sample is the 341 test storms rather than the 6,077 rows. `05_intervals.py` fits each model once and redraws test storms with replacement 1,000 times (`SEED`). The 95% intervals are percentiles of that distribution. Paired gaps share a draw. Bounds in the files keep 4 decimals, so a bound that rounds to 0.000 at 3 decimals still shows its sign.
 
 | Comparison | ROC-AUC | PR-AUC | Recall at 10% false-alarm rate |
 |---|---|---|---|
-| Logistic regression - persistence | 0.032 (0.0172 to 0.0475) | 0.084 (0.0582 to 0.1105) | 0.177 (0.1188 to 0.2284) |
-| Random forest - persistence | 0.049 (0.0298 to 0.0703) | 0.138 (0.0958 to 0.1896) | 0.224 (0.1635 to 0.2908) |
+| Logistic regression - persistence | 0.032 (0.0173 to 0.0475) | 0.084 (0.0583 to 0.1105) | 0.177 (0.1188 to 0.2280) |
+| Random forest - persistence | 0.041 (0.0203 to 0.0623) | 0.118 (0.0733 to 0.1700) | 0.189 (0.1298 to 0.2553) |
 | Gradient boosting - persistence | 0.055 (0.0372 to 0.0765) | 0.147 (0.1034 to 0.1957) | 0.207 (0.1491 to 0.2721) |
-| Random forest - gradient boosting | -0.006 (-0.0125 to -0.0003) | -0.009 (-0.0352 to 0.0222) | 0.017 (-0.0183 to 0.0555) |
+| Random forest - gradient boosting | -0.015 (-0.0240 to -0.0064) | -0.029 (-0.0514 to -0.0027) | -0.019 (-0.0524 to 0.0171) |
 
-Every model's gain over persistence excludes zero on all three metrics. Random forest minus gradient boosting excludes zero only for ROC-AUC, and only by 0.0003 at the top end. The PR-AUC and recall intervals include zero, so the 0.01–0.02 gap between those two models is a tie. Each model's own interval, and the storm counts, are in `results/intervals.csv`.
+Every model's gain over persistence excludes zero on all three metrics. Random forest minus gradient boosting excludes zero for ROC-AUC and PR-AUC, with boosting ahead. The recall interval includes zero. Each model's own interval, and the storm counts, are in `results/intervals.csv`.
 
 ### Rolling-origin check (`03_rolling.py`)
 
-Gradient boosting (same settings as above) against persistence, trained on every season up to each cut and tested on the next 4 seasons. The base rate is each block's RI rate, the PR-AUC of a model with no skill.
+Gradient boosting (same settings as above) against persistence, trained on every season up to each cut and tested on the next 4 seasons. The base rate is each block's RI rate, the PR-AUC of a model with no skill. The search kept those boosting settings, so `results/rolling_fixed.csv` matches this table.
 
 | Test seasons | Test rows | Test storms | Base rate | Boosting PR-AUC | Persistence PR-AUC | Climatology PR-AUC | Boosting recall at 10% FPR | Persistence recall at 10% FPR | Boosting ROC-AUC | Persistence ROC-AUC |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -140,6 +151,7 @@ Gradient boosting (same settings as above) against persistence, trained on every
 
 - Best-track winds are revised after each storm, so the data is cleaner than what a forecaster sees in real time.
 - The RI rate differs between the training and test seasons (7.1% against 9.8%), which shifts the PR-AUC floor.
+- Settings were chosen on 2009–2012. That block is also a rolling test block, and earlier rolling blocks are scored with a setting selected from later seasons. Gradient boosting's selected setting is the one already in use before the search, so the rolling numbers did not move. The forest's test scores are worse than its fixed-settings scores; the validation gain did not hold, and the settings were left as chosen.
 - The task is a 24-hour warning, not a long-range forecast. Within those 24 hours, gradient boosting mostly recognises RI that is already underway: recall is 79% after a gain of 20 kt or more in the past 24 h but 9-12% before intensification starts, and only 33% of RI storms are warned at their first RI time step. On an onset-only subset (the first row of each RI episode, against quiet rows whose past 24 h change is under 10 kt), 119 of 166 test onsets have already gained 10 kt. Persistence then has PR-AUC 0.745, because those rows outrank every negative. Among the 47 onsets still under 10 kt, persistence catches none at a 10% false-alarm rate and gradient boosting catches 45% (PR-AUC 0.066, against a 1.4% base rate) ([`docs/error_analysis.md`](docs/error_analysis.md)).
 - Samples include non-tropical storm stages (12% of rows, RI rate 0-1.6%). They are easy negatives that make ROC-AUC look slightly better.
 - About 3.7% of samples take their wind from a US agency other than JTWC West Pacific, mostly points where the storm was outside the West Pacific basin (3.2% of samples).
@@ -179,7 +191,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 - `recall_at_fpr(y_true, scores, max_fpr=0.10)`: returns the best recall while the false-alarm rate stays at most `max_fpr`
 - `threshold_at_fpr(y_true, scores, max_fpr=0.10)`: the score threshold at that same point
 
-**`results/results.csv`** (Karl to Arnine): scores on the test seasons, 2013 onward. Five rows.
+**`results/results.csv`** (Karl to Arnine): scores on the test seasons, 2013 onward, with the settings chosen on 2009–2012. Five rows. `results/results_fixed.csv` is the same split with the settings from before that search.
 
 | Column | Meaning |
 |---|---|
@@ -191,7 +203,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 
 **`figs/pr_curve.png`** (Karl to Arnine): precision against recall on the test seasons, with one curve per series (the three models, persistence and climatology), a dashed horizontal line at the base rate, and each PR-AUC in the legend. Climatology is violet (`#7c3aed`), clear of the blue, orange, green and gold already used.
 
-**`results/rolling.csv`** (Arnine to the team): 18 rows, one per cut year (2000, 2004, 2008, 2012, 2016, 2020) for each of `gradient_boosting`, `persistence` and `climatology`.
+**`results/rolling.csv`** (Arnine to the team): 18 rows, one per cut year (2000, 2004, 2008, 2012, 2016, 2020) for each of `gradient_boosting`, `persistence` and `climatology`. `results/rolling_fixed.csv` matches it, because the search kept the boosting settings.
 
 | Column | Meaning |
 |---|---|
@@ -208,7 +220,7 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 
 **Deck in Canva, exported as a PDF to `slides/`** (Arnine to the team): 10 minutes covering the problem, data and split, models, results (`results.csv` table and `pr_curve.png`), rolling check (`rolling.png`), and limits and conclusion, with backup slides for statistics and Q&A.
 
-**Final integration** (Kyle to the team): from a fresh clone of `main`, `python 01_prep.py && python 02_models.py && python 03_rolling.py` regenerates `results/results.csv`, `figs/pr_curve.png`, `results/rolling.csv` and `figs/rolling.png`. The CSVs must match the committed ones (a different machine can change at most the last digit of a score; the committed values stay) and the figures must match visually, since PNG bytes differ between machines. `python 04_errors.py` must also print the same numbers as `docs/error_analysis.md`.
+**Final integration** (Kyle to the team): from a fresh clone of `main`, `python 01_prep.py && python 02_models.py && python 03_rolling.py` regenerates `results/results.csv`, `results/results_fixed.csv`, `figs/pr_curve.png`, `results/rolling.csv`, `results/rolling_fixed.csv` and `figs/rolling.png`. The CSVs must match the committed ones (a different machine can change at most the last digit of a score; the committed values stay) and the figures must match visually, since PNG bytes differ between machines. `python 04_errors.py` must also print the same numbers as `docs/error_analysis.md`. The search is not part of that check: `TUNED_SETTINGS` is already filled in.
 
 ### Kyle: data prep and integration
 
@@ -223,11 +235,11 @@ Decisions behind the last three points: `DECISIONS.md` entries 17-19.
 
 - `02_models.py`: split by season (train through 2012, test 2013 onward, never shuffled).
 - Persistence baseline: score = `dw24`, no fit.
-- Three models in one dict with fixed settings, no tuning on test seasons:
-  - logistic regression: StandardScaler + C=0.3, balanced class weights
-  - random forest: 300 trees, min leaf 5, balanced class weights
-  - gradient boosting: HistGradientBoosting, 150 iterations, learning rate 0.05, early stopping off
-- Metrics for every model: ROC-AUC, PR-AUC and recall at a 10% false-alarm rate, saved to `results/results.csv`.
+- Three models. Headline settings were chosen on 2009–2012 and are not tuned on the test seasons. `FIXED_SETTINGS` keeps the comparison from before that search:
+  - logistic regression: StandardScaler, balanced class weights, C=0.1 (fixed comparison C=0.3)
+  - random forest: 300 trees, balanced class weights, min leaf 10, `max_features=1.0` (fixed comparison: min leaf 5, `sqrt`)
+  - gradient boosting: HistGradientBoosting, 150 iterations, learning rate 0.05, 31 leaf nodes, early stopping off (the search kept this row)
+- Metrics for every model: ROC-AUC, PR-AUC and recall at a 10% false-alarm rate, saved to `results/results.csv`, with the fixed-settings refit in `results/results_fixed.csv`.
 - `figs/pr_curve.png`: PR curve for every model, with the test base rate labelled.
 - `04_errors.py` and `docs/error_analysis.md`: which RI cases gradient boosting misses at a 10% false-alarm rate, what the false alarms look like, and which features matter.
 

@@ -10,8 +10,8 @@ Condensed from *Typhoon Project Implementation Plan.pdf*. Presentation: 10 minut
 ## Data flow
 
 ```
-IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/results.csv, figs/pr_curve.png -> slides
-                                             \-> 03_rolling.py -> results/rolling.csv, figs/rolling.png -> slides
+IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/results.csv, results/results_fixed.csv, figs/pr_curve.png -> slides
+                                             \-> 03_rolling.py -> results/rolling.csv, results/rolling_fixed.csv, figs/rolling.png -> slides
                                              \-> 04_errors.py  -> printed numbers -> docs/error_analysis.md
                                              \-> 05_intervals.py -> results/intervals.csv, results/rolling_intervals.csv
                                              \-> 06_operational.py -> results/operational_recall.csv
@@ -53,16 +53,18 @@ IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/result
 - The 24 h gap filter removes rows where a storm's record skips time.
 - Features use only past shifts (1, 2, 4 rows); only the label looks ahead.
 
-## Model settings (fixed, no tuning)
+## Model settings
 
-| Model | Settings | Role |
-|---|---|---|
-| Persistence | score = dw24, no fit | Baseline to beat |
-| Logistic regression | StandardScaler + C=0.3, balanced weights | Interpretable linear model |
-| Random forest | 300 trees, min leaf 5, balanced | Non-linear, robust |
-| Gradient boosting | HistGradientBoosting, 150 iter, lr 0.05, early stopping off | Strongest expected |
+Headline settings are `TUNED_SETTINGS` in `02_models.py`, chosen on 2009–2012 validation PR-AUC and then refit through 2012. `FIXED_SETTINGS` are the comparison from before that search. `python 02_models.py --search` rewrites `results/tuning.csv` from seasons through 2012 and does not score 2013–2024. The normal run does not search again.
 
-Reference run from the plan (ROC-AUC / PR-AUC): logistic 0.851 / 0.405, forest 0.868 / 0.460, boosting 0.877 / 0.465, persistence 0.819 / 0.321. Report whatever the final scripts produce, not these.
+| Model | Fixed settings | Tuned settings | Role |
+|---|---|---|---|
+| Persistence | score = dw24, no fit | same | Baseline to beat |
+| Logistic regression | StandardScaler + C=0.3, balanced weights | C=0.1 | Interpretable linear model |
+| Random forest | 300 trees, min leaf 5, max_features sqrt, balanced | min leaf 10, max_features 1.0 | Non-linear, robust |
+| Gradient boosting | HistGradientBoosting, 150 iter, lr 0.05, max leaf nodes 31, early stopping off | same (the search kept this row) | Strongest expected |
+
+Reference run from the plan (ROC-AUC / PR-AUC): logistic 0.851 / 0.405, forest 0.868 / 0.460, boosting 0.877 / 0.465, persistence 0.819 / 0.321. Report whatever the final scripts produce, not these. The fixed-settings forest on the current test is 0.868 / 0.459 (`results/results_fixed.csv`).
 
 ## Rolling-origin check
 
@@ -73,7 +75,7 @@ Cut years 2000, 2004, 2008, 2012, 2016. Train on seasons up to the cut, test on 
 - Everything is per storm: all shifts use `groupby("SID")`.
 - Features use the past only; only the label looks 24 h ahead.
 - Split by season, never by shuffled rows.
-- Model settings are fixed in one dict; no tuning on test seasons.
+- Model settings are chosen on 2009–2012, stored in `TUNED_SETTINGS`, and not tuned on the test seasons.
 - FEATURES, TRAIN_END and SEED live only in `common.py`.
 - Only small files are committed; `data/` is regenerated with one command.
 
@@ -89,7 +91,7 @@ Cut years 2000, 2004, 2008, 2012, 2016. Train on seasons up to the cut, test on 
 |---|---|---|
 | 1.5 min | Problem | What RI is, why it matters for the Philippines, 30 kt in 24 h |
 | 1 min | Data and split | IBTrACS, 6-hour records, features, train through 2012, test 2013 onward |
-| 1 min | Models | Three models and persistence, fixed settings |
+| 1 min | Models | Three models and persistence; settings chosen on 2009–2012 |
 | 3 min | Results | One table, one PR curve, base-rate line |
 | 1.5 min | Rolling check | Performance per block, stability over time |
 | 1 min | Limits and conclusion | Revised data, base-rate shift, 24 h scope |

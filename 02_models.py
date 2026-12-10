@@ -1,9 +1,14 @@
 """Stage 2: compare three models against the persistence baseline on a single time split.
 
 Reads:  data/samples.csv
-Writes: results/results.csv, figs/pr_curve.png
+Writes: results/results.csv, results/results_fixed.csv, figs/pr_curve.png
+
+`python 02_models.py --search` writes results/tuning.csv from seasons through 2012 only.
+It does not score 2013-2024. The chosen settings are then hardcoded in TUNED_SETTINGS.
 """
 
+import sys
+from itertools import product
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -19,8 +24,41 @@ from sklearn.preprocessing import StandardScaler
 from common import FEATURES, SEED, TRAIN_END, load_samples, recall_at_fpr
 
 RESULTS_PATH = Path("results/results.csv")
+FIXED_RESULTS_PATH = Path("results/results_fixed.csv")
+TUNING_PATH = Path("results/tuning.csv")
 FIGURE_PATH = Path("figs/pr_curve.png")
 MAX_FPR = 0.10
+# Validation window inside the training seasons. 2013-2024 is not used to choose settings.
+FIT_END = 2008
+
+# Declared before the search is run. Selection is validation PR-AUC. On an exact tie, the
+# fixed setting wins, then the smaller model (C closer to 0.3, larger min_samples_leaf,
+# smaller max_features, smaller learning_rate, max_iter and max_leaf_nodes).
+SEARCH = {
+    "logistic_regression": {"C": [0.03, 0.1, 0.3, 1.0, 3.0]},
+    "random_forest": {
+        "min_samples_leaf": [2, 5, 10, 20],
+        "max_features": ["sqrt", 0.5, 1.0],
+    },
+    "gradient_boosting": {
+        "learning_rate": [0.05, 0.1],
+        "max_iter": [100, 150, 300],
+        "max_leaf_nodes": [15, 31, 63],
+    },
+}
+FIXED_SETTINGS = {
+    "logistic_regression": {"C": 0.3},
+    "random_forest": {"min_samples_leaf": 5, "max_features": "sqrt"},
+    "gradient_boosting": {"learning_rate": 0.05, "max_iter": 150, "max_leaf_nodes": 31},
+}
+# Winners from results/tuning.csv, chosen on 2009-2012 PR-AUC before any 2013-2024 score.
+# max_features is the float 1.0 (every feature). An int 1 would mean one feature.
+# Gradient boosting's winner is the fixed setting.
+TUNED_SETTINGS = {
+    "logistic_regression": {"C": 0.1},
+    "random_forest": {"min_samples_leaf": 10, "max_features": 1.0},
+    "gradient_boosting": {"learning_rate": 0.05, "max_iter": 150, "max_leaf_nodes": 31},
+}
 
 DISPLAY_NAMES = {
     "persistence": "Persistence (24 h wind change)",
@@ -114,26 +152,102 @@ def evaluate(y_true: pd.Series, scores: np.ndarray) -> dict[str, float]:
     }
 
 
-def build_models() -> dict[str, BaseEstimator]:
+def build_models(
+    which: str = "tuned", n_jobs: int | None = None, settings: dict | None = None
+) -> dict[str, BaseEstimator]:
+    """which is 'tuned' (chosen on 2009-2012) or 'fixed' (the settings from before that search)."""
+    if settings is None:
+        settings = TUNED_SETTINGS if which == "tuned" else FIXED_SETTINGS
+    logistic = settings["logistic_regression"]
+    forest = settings["random_forest"]
+    boosting = settings["gradient_boosting"]
     return {
         "logistic_regression": make_pipeline(
-            StandardScaler(), LogisticRegression(C=0.3, class_weight="balanced")
+            StandardScaler(), LogisticRegression(C=logistic["C"], class_weight="balanced")
         ),
         "random_forest": RandomForestClassifier(
-            n_estimators=300, min_samples_leaf=5, class_weight="balanced", random_state=SEED
+            n_estimators=300,
+            min_samples_leaf=forest["min_samples_leaf"],
+            max_features=forest["max_features"],
+            class_weight="balanced",
+            random_state=SEED,
+            n_jobs=n_jobs,
         ),
         "gradient_boosting": HistGradientBoostingClassifier(
-            max_iter=150, learning_rate=0.05, early_stopping=False, random_state=SEED
+            max_iter=boosting["max_iter"],
+            learning_rate=boosting["learning_rate"],
+            max_leaf_nodes=boosting["max_leaf_nodes"],
+            early_stopping=False,
+            random_state=SEED,
         ),
     }
 
 
-def score_all(train: pd.DataFrame, test: pd.DataFrame) -> dict[str, np.ndarray]:
+def score_all(train: pd.DataFrame, test: pd.DataFrame, which: str = "tuned") -> dict[str, np.ndarray]:
     scores = {"persistence": persistence_scores(test).to_numpy()}
-    for name, model in build_models().items():
+    for name, model in build_models(which).items():
         model.fit(train[FEATURES], train.RI)
         scores[name] = model.predict_proba(test[FEATURES])[:, 1]
     return scores
+
+
+def grid_for(name: str) -> list[dict]:
+    keys = list(SEARCH[name])
+    return [dict(zip(keys, values, strict=True)) for values in product(*(SEARCH[name][key] for key in keys))]
+
+
+def smaller_model(name: str, params: dict) -> tuple:
+    """Tie-break toward the fixed setting, then toward a smaller model. Lower sorts first."""
+    fixed = FIXED_SETTINGS[name]
+    is_fixed = 0 if params == fixed else 1
+    if name == "logistic_regression":
+        return (is_fixed, abs(params["C"] - fixed["C"]))
+    if name == "random_forest":
+        feature_rank = {"sqrt": 0, 0.5: 1, 1.0: 2}
+        return (is_fixed, -params["min_samples_leaf"], feature_rank[params["max_features"]])
+    return (is_fixed, params["learning_rate"], params["max_iter"], params["max_leaf_nodes"])
+
+
+def search_settings(fit: pd.DataFrame, validation: pd.DataFrame) -> pd.DataFrame:
+    """Score the pre-declared grid on 2009-2012. The test seasons are not an argument."""
+    if set(fit.SID) & set(validation.SID):
+        raise RuntimeError("a storm is in both the fit window and the validation window")
+    rows = []
+    for name in SEARCH:
+        for params in grid_for(name):
+            print(f"validation {name} {params}", flush=True)
+            model = build_one(name, params)
+            model.fit(fit[FEATURES], fit.RI)
+            scores = model.predict_proba(validation[FEATURES])[:, 1]
+            rows.append(
+                {
+                    "model": name,
+                    **params,
+                    "pr_auc": average_precision_score(validation.RI, scores),
+                    "selected": False,
+                }
+            )
+    table = pd.DataFrame(rows)
+    chosen = []
+    for name in SEARCH:
+        part = table[table.model == name].copy()
+        best = part.pr_auc.max()
+        tied = part[part.pr_auc == best]
+        winner_idx = min(tied.index, key=lambda idx: smaller_model(name, params_from_row(name, tied.loc[idx])))
+        chosen.append(winner_idx)
+    table.loc[chosen, "selected"] = True
+    return table
+
+
+def params_from_row(name: str, row: pd.Series) -> dict:
+    return {key: row[key] for key in SEARCH[name]}
+
+
+def build_one(name: str, params: dict) -> BaseEstimator:
+    settings = {key: dict(value) for key, value in FIXED_SETTINGS.items()}
+    settings[name] = dict(params)
+    # n_jobs=-1 is only for the search. The reported models keep the default, one job.
+    return build_models(settings=settings, n_jobs=-1 if name == "random_forest" else None)[name]
 
 
 def results_table(y_true: pd.Series, scores: dict[str, np.ndarray]) -> pd.DataFrame:
@@ -190,19 +304,55 @@ def main() -> None:
     describe("train", train)
     describe("test", test)
 
-    scores = score_all(train, test)
-    scores["climatology"] = climatology_scores(train, test)
+    # One pass over 2013-2024 after the settings were chosen. Fixed settings are the comparison.
+    tuned = score_all(train, test, which="tuned")
+    fixed = score_all(train, test, which="fixed")
+    climatology = climatology_scores(train, test)
+    tuned["climatology"] = climatology
+    fixed["climatology"] = climatology
 
-    table = results_table(test.RI, scores)
+    tuned_table = results_table(test.RI, tuned)
+    fixed_table = results_table(test.RI, fixed)
     RESULTS_PATH.parent.mkdir(exist_ok=True)
-    table.to_csv(RESULTS_PATH, index=False)
-    print(table.to_string(index=False))
+    tuned_table.to_csv(RESULTS_PATH, index=False)
+    fixed_table.to_csv(FIXED_RESULTS_PATH, index=False)
+    print("tuned")
+    print(tuned_table.to_string(index=False))
     print(f"Saved {RESULTS_PATH}")
+    print("fixed")
+    print(fixed_table.to_string(index=False))
+    print(f"Saved {FIXED_RESULTS_PATH}")
 
     title = f"Precision-recall on test seasons {test.SEASON.min()}-{test.SEASON.max()}"
-    plot_pr_curves(test.RI, scores, title, FIGURE_PATH)
+    plot_pr_curves(test.RI, tuned, title, FIGURE_PATH)
     print(f"Saved {FIGURE_PATH}")
 
 
+def search_main() -> None:
+    """Score the pre-declared grid on 2009-2012. Does not score seasons after 2012."""
+    samples = load_samples()
+    training = samples[samples.SEASON <= TRAIN_END]
+    if (training.groupby("SID").SEASON.nunique() > 1).any():
+        raise RuntimeError("a storm spans two seasons, so the season split is not a storm split")
+    fit = training[training.SEASON <= FIT_END]
+    validation = training[training.SEASON > FIT_END]
+    if fit.SEASON.max() != FIT_END or validation.SEASON.max() != TRAIN_END:
+        raise RuntimeError("fit/validation windows are not through 2008 and 2009-2012")
+    describe("fit", fit)
+    describe("validation", validation)
+
+    table = search_settings(fit, validation)
+    table["pr_auc"] = table["pr_auc"].round(6)
+    TUNING_PATH.parent.mkdir(exist_ok=True)
+    table.to_csv(TUNING_PATH, index=False)
+    print(table.to_string(index=False))
+    print(f"Saved {TUNING_PATH}")
+    for _, row in table[table.selected].iterrows():
+        print(f"winner {row.model}: {params_from_row(row.model, row)} pr_auc={row.pr_auc}")
+
+
 if __name__ == "__main__":
-    main()
+    if "--search" in sys.argv:
+        search_main()
+    else:
+        main()

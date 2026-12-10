@@ -1,7 +1,7 @@
 """Stage 3: rolling-origin check of gradient boosting against persistence and climatology.
 
 Reads:  data/samples.csv
-Writes: results/rolling.csv, figs/rolling.png
+Writes: results/rolling.csv, results/rolling_fixed.csv, figs/rolling.png
 
 A single train/test cut (2012 in 02_models.py) could be lucky. Here the cut moves forward in
 4-season steps: train on every season up to the cut, test on the next 4 seasons. If gradient
@@ -20,6 +20,7 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 from common import FEATURES, load_samples, recall_at_fpr
 
 RESULTS_PATH = Path("results/rolling.csv")
+FIXED_RESULTS_PATH = Path("results/rolling_fixed.csv")
 FIGURE_PATH = Path("figs/rolling.png")
 
 CUTS = [2000, 2004, 2008, 2012, 2016, 2020]
@@ -65,9 +66,11 @@ def load_models_stage() -> ModuleType:
     return module
 
 
-def score_block(models_stage: ModuleType, train: pd.DataFrame, test: pd.DataFrame) -> dict:
+def score_block(
+    models_stage: ModuleType, train: pd.DataFrame, test: pd.DataFrame, which: str = "tuned"
+) -> dict:
     """Return each model's RI scores on the test block (higher score = more likely RI)."""
-    model = models_stage.build_models()["gradient_boosting"]
+    model = models_stage.build_models(which)["gradient_boosting"]
     model.fit(train[FEATURES], train.RI)
     return {
         "gradient_boosting": model.predict_proba(test[FEATURES])[:, 1],
@@ -76,7 +79,7 @@ def score_block(models_stage: ModuleType, train: pd.DataFrame, test: pd.DataFram
     }
 
 
-def rolling_table(samples: pd.DataFrame) -> pd.DataFrame:
+def rolling_table(samples: pd.DataFrame, which: str = "tuned") -> pd.DataFrame:
     """One row per (cut, model): 6 cuts x 3 series = 18 rows."""
     models_stage = load_models_stage()
     rows = []
@@ -84,10 +87,10 @@ def rolling_table(samples: pd.DataFrame) -> pd.DataFrame:
         train, test = split_block(samples, cut)
         test_seasons = f"{cut + 1}-{cut + BLOCK_SEASONS}"
         print(
-            f"cut {cut}: train {len(train)} rows (seasons {train.SEASON.min()}-{cut}), "
+            f"{which} cut {cut}: train {len(train)} rows (seasons {train.SEASON.min()}-{cut}), "
             f"test {len(test)} rows ({test_seasons}), RI rate {test.RI.mean():.3f}"
         )
-        for name, scores in score_block(models_stage, train, test).items():
+        for name, scores in score_block(models_stage, train, test, which).items():
             rows.append(
                 {
                     "cut": cut,
@@ -166,14 +169,20 @@ def plot_rolling(table: pd.DataFrame, path: Path) -> None:
 
 def main() -> None:
     samples = load_samples()
-    table = rolling_table(samples)
+    tuned = rolling_table(samples, "tuned")
+    fixed = rolling_table(samples, "fixed")
 
     RESULTS_PATH.parent.mkdir(exist_ok=True)
-    table.to_csv(RESULTS_PATH, index=False)
-    print(table.to_string(index=False))
+    tuned.to_csv(RESULTS_PATH, index=False)
+    fixed.to_csv(FIXED_RESULTS_PATH, index=False)
+    print("tuned")
+    print(tuned.to_string(index=False))
     print(f"Saved {RESULTS_PATH}")
+    print("fixed")
+    print(fixed.to_string(index=False))
+    print(f"Saved {FIXED_RESULTS_PATH}")
 
-    plot_rolling(table, FIGURE_PATH)
+    plot_rolling(tuned, FIGURE_PATH)
     print(f"Saved {FIGURE_PATH}")
 
 
