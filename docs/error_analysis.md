@@ -78,6 +78,34 @@ At their own 10% false-alarm thresholds the two models give the same warning on 
 2. **The RI rate differs between train and test:** 7.1% in 1945–2012 against 9.8% in 2013–2024. PR-AUC depends on the base rate, so compare it against the floor (9.8%), not across periods.
 3. **This is a 24-hour warning, not a long-range forecast.** And within 24 hours, the model mostly recognises RI already in progress: recall is 79% when the storm has gained 20 kt or more in the past day, but 9–12% when it has not started intensifying.
 
+## Onset only
+
+An onset is the first row of an RI episode: a run of RI rows with no non-RI sample of that storm between them. Negatives are rows outside an episode whose past 24 h wind change is under 10 kt. Rows later in an episode, and non-RI rows that have already gained 10 kt, are left out. The fitted models are the ones from the sections above. `gradient_boosting_onset` is a separate gradient boosting model trained on this label.
+
+Test subset: 3,590 rows, 166 onsets, 3,424 negatives, base rate 4.6%.
+
+| Model | ROC-AUC | PR-AUC | Recall at 10% false-alarm rate |
+|---|---|---|---|
+| Persistence | 0.893 | 0.745 | 0.717 |
+| Logistic regression | 0.864 | 0.525 | 0.663 |
+| Random forest | 0.891 | 0.524 | 0.693 |
+| Gradient boosting | 0.905 | 0.512 | 0.717 |
+| Gradient boosting trained on onset | 0.944 | 0.817 | 0.831 |
+
+Persistence leads the headline models on PR-AUC. That lead is built into the subset: 119 of the 166 onsets have already gained 10 kt, and every negative is under 10 kt, so those onsets sit above every negative when the score is `dw24`.
+
+Restricted to rows still under 10 kt (47 onsets, base rate 1.4%), recent wind change has nothing left to rank on:
+
+| Model | ROC-AUC | PR-AUC | Recall at 10% false-alarm rate |
+|---|---|---|---|
+| Persistence | 0.623 | 0.021 | 0.000 |
+| Logistic regression | 0.659 | 0.044 | 0.255 |
+| Random forest | 0.775 | 0.063 | 0.447 |
+| Gradient boosting | 0.785 | 0.066 | 0.447 |
+| Gradient boosting trained on onset | 0.802 | 0.104 | 0.404 |
+
+Gradient boosting catches 21 of those 47 onsets at a 10% false-alarm rate (recall 0.447). Training on the onset label raises PR-AUC from 0.066 to 0.104 and does not raise that recall. The headline model has some signal before a 10 kt rise, and it is a small one.
+
 ## How these numbers were produced
 
 Run `python 04_errors.py` from the repo root to print every number in this document (about 15 seconds). It reuses the models, settings and split from `02_models.py`. The breakdowns use `data/samples.csv`; the actual 24 h wind change for false alarms comes from matching each row to the same storm's row 24 h later in `samples.csv`.

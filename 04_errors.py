@@ -30,6 +30,8 @@ FEATURE_GROUPS = {
     "wind change (dw6, dw12, dw24)": ["dw6", "dw12", "dw24"],
     "position (LAT, LON)": ["LAT", "LON"],
 }
+# A past gain of 10 kt is the error-analysis line between "not started" and "already rising".
+ONSET_WIND_CUT = 10
 
 
 def load_models_stage() -> ModuleType:
@@ -134,6 +136,83 @@ def grouped_importance(model: BaseEstimator, test: pd.DataFrame, columns: list[s
     return float(np.mean(drops))
 
 
+def label_onset(frame: pd.DataFrame) -> pd.Series:
+    """Mark the onset task. An episode is a run of RI rows with no non-RI sample between them.
+
+    Positive: the first row of an episode. Negative: not in an episode, and the past 24 h
+    gain is under ONSET_WIND_CUT. Every other row is excluded, including the rest of an episode
+    and rows that have already gained 10 kt without yet being RI.
+    """
+    ordered = frame.sort_values(["SID", "ISO_TIME"], kind="mergesort")
+    is_ri = ordered.RI.eq(1)
+    previous_was_ri = is_ri.groupby(ordered.SID, sort=False).shift(fill_value=False).astype(bool)
+    role = pd.Series("excluded", index=ordered.index, dtype=object)
+    role.loc[is_ri & ~previous_was_ri] = "positive"
+    role.loc[~is_ri & (ordered.dw24 < ONSET_WIND_CUT)] = "negative"
+    return role.reindex(frame.index)
+
+
+def print_onset(train: pd.DataFrame, test: pd.DataFrame, models_stage: ModuleType) -> None:
+    """Score the fitted models on onset rows only, then a boosting model trained on that label."""
+    train_role = label_onset(train)
+    test_role = label_onset(test)
+    keep = test_role.isin(["positive", "negative"])
+    subset = test.loc[keep]
+    y_true = (test_role.loc[keep] == "positive").astype(int)
+    n_positive = int(y_true.sum())
+    n_negative = int((y_true == 0).sum())
+    print("\n### Onset-only evaluation")
+    print(
+        "Positives are the first RI row of each episode. Negatives are rows outside an episode "
+        f"with dw24 < {ONSET_WIND_CUT} kt. Other rows are excluded."
+    )
+    print(
+        f"Test subset: {len(subset)} rows, {n_positive} onsets, {n_negative} negatives, "
+        f"base rate {y_true.mean():.3f}. Excluded test rows: {int((test_role == 'excluded').sum())}."
+    )
+
+    scores = {
+        "persistence": subset.dw24.to_numpy(),
+        "random_forest": subset.score_random_forest.to_numpy(),
+        "gradient_boosting": subset.score_gradient_boosting.to_numpy(),
+    }
+    logistic = models_stage.build_models()["logistic_regression"]
+    logistic.fit(train[FEATURES], train.RI)
+    scores["logistic_regression"] = logistic.predict_proba(subset[FEATURES])[:, 1]
+
+    onset_train = train.loc[train_role.isin(["positive", "negative"])]
+    onset_model = models_stage.build_models()["gradient_boosting"]
+    onset_model.fit(onset_train[FEATURES], (train_role.loc[onset_train.index] == "positive").astype(int))
+    scores["gradient_boosting_onset"] = onset_model.predict_proba(subset[FEATURES])[:, 1]
+
+    order = (
+        "persistence", "logistic_regression", "random_forest",
+        "gradient_boosting", "gradient_boosting_onset",
+    )
+    print(metrics_table(order, y_true, scores, models_stage))
+
+    # Negatives are all below the cut, so an onset that has already gained 10 kt outranks every
+    # negative on dw24. The rows still under the cut are the ones that have not started rising.
+    quiet = subset.dw24.to_numpy() < ONSET_WIND_CUT
+    quiet_y = y_true.to_numpy()[quiet]
+    quiet_scores = {name: np.asarray(value)[quiet] for name, value in scores.items()}
+    n_quiet_onsets = int(quiet_y.sum())
+    print(
+        f"Onsets with dw24 >= {ONSET_WIND_CUT} kt: {n_positive - n_quiet_onsets} of {n_positive}. "
+        f"Under the cut: {n_quiet_onsets} onsets, base rate {quiet_y.mean():.3f}."
+    )
+    print(metrics_table(order, quiet_y, quiet_scores, models_stage))
+
+
+def metrics_table(order, y_true, scores, models_stage: ModuleType) -> str:
+    rows = []
+    base_rate = float(np.mean(y_true))
+    for name in order:
+        metrics = models_stage.evaluate(y_true, scores[name])
+        rows.append({"model": name, **metrics, "base_rate": base_rate})
+    return pd.DataFrame(rows).round(3).to_string(index=False)
+
+
 def print_importance(models: dict[str, BaseEstimator], test: pd.DataFrame) -> None:
     print(f"\n### Permutation importance on the test seasons (drop in PR-AUC, {REPEATS} repeats)")
     for name in COMPARED_MODELS:
@@ -189,6 +268,7 @@ def main() -> None:
     )
 
     print_importance(models, test)
+    print_onset(train, test, models_stage)
 
 
 if __name__ == "__main__":
