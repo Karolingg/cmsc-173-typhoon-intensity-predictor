@@ -25,7 +25,8 @@ common.py          shared constants (FEATURES, TRAIN_END, SEED) and helpers
 07_calibration.py  data/samples.csv -> results/calibration.csv, figs/calibration.png
 08_environment.py  data/samples.csv -> data/samples_env.csv (downloads grids into data/env/)
 09_env_models.py   data/samples_env.csv -> results/env_results.csv and the other env tables, figs/env_pr_curve.png
-data/              raw CSV, samples and environment grids (git-ignored; regenerate with 01_prep.py and 08_environment.py)
+10_realtime.py     data/samples.csv + JTWC a-decks -> results/realtime.csv, results/realtime_intervals.csv
+data/              raw CSV, samples, environment grids and a-decks (git-ignored; regenerate with 01_prep.py, 08_environment.py and 10_realtime.py)
 results/           small CSV tables for the slides (committed)
 figs/              PNG figures for the slides (committed)
 slides/            presentation deck (PDF export of the Canva deck)
@@ -56,9 +57,10 @@ python 06_operational.py
 python 07_calibration.py
 python 08_environment.py
 python 09_env_models.py
+python 10_realtime.py
 ```
 
-`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `02_models.py` and `03_rolling.py` also write `results/results_fixed.csv` and `results/rolling_fixed.csv`, the same splits with the settings from before the 2009–2012 search. `python 02_models.py --search` rewrites `results/tuning.csv` from seasons through 2012 and does not score 2013–2024. The normal run uses the winners already stored in `TUNED_SETTINGS` and does not search again. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`. `05_intervals.py` refits the same models and only resamples the test storms; a second run writes the same interval files. `06_operational.py` writes the recall at a threshold fixed on the training seasons; a second run matches the first. `07_calibration.py` writes the reliability figure; a second run matches the first. `08_environment.py` downloads West Pacific subsets of daily OISST and 6-hourly NCEP/NCAR Reanalysis (302 files) into `data/env/` on first run and reuses them. It writes `data/samples_env.csv`. The grids and that CSV are git-ignored. `09_env_models.py` writes the environmental comparison (`results/env_results.csv`, `results/env_onset.csv`, `results/env_rolling.csv`, `results/env_intervals.csv`, `results/env_operational.csv`, `figs/env_pr_curve.png`). `python 09_env_models.py --search` rewrites `results/env_tuning.csv` from seasons through 2012 and does not score 2013–2024. The normal run uses the winners stored in `CHOSEN` and does not search again. A second run writes the same files. Neither script changes `results/results.csv`. The download needs `scipy` and `certifi`, both pinned in `requirements.txt`.
+`01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `02_models.py` and `03_rolling.py` also write `results/results_fixed.csv` and `results/rolling_fixed.csv`, the same splits with the settings from before the 2009–2012 search. `python 02_models.py --search` rewrites `results/tuning.csv` from seasons through 2012 and does not score 2013–2024. The normal run uses the winners already stored in `TUNED_SETTINGS` and does not search again. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`. `05_intervals.py` refits the same models and only resamples the test storms; a second run writes the same interval files. `06_operational.py` writes the recall at a threshold fixed on the training seasons; a second run matches the first. `07_calibration.py` writes the reliability figure; a second run matches the first. `08_environment.py` downloads West Pacific subsets of daily OISST and 6-hourly NCEP/NCAR Reanalysis (302 files) into `data/env/` on first run and reuses them. It writes `data/samples_env.csv`. The grids and that CSV are git-ignored. `09_env_models.py` writes the environmental comparison (`results/env_results.csv`, `results/env_onset.csv`, `results/env_rolling.csv`, `results/env_intervals.csv`, `results/env_operational.csv`, `figs/env_pr_curve.png`). `python 09_env_models.py --search` rewrites `results/env_tuning.csv` from seasons through 2012 and does not score 2013–2024. The normal run uses the winners stored in `CHOSEN` and does not search again. A second run writes the same files. Neither script changes `results/results.csv`. The download needs `scipy` and `certifi`, both pinned in `requirements.txt`. `10_realtime.py` downloads the 2021-2024 West Pacific a-decks (about 100 small text files) into `data/adecks/` on first run and reuses them; a second run writes the same files.
 
 ## Design
 
@@ -113,6 +115,8 @@ Fixed settings, same test seasons:
 | Logistic regression | 0.6891 | 0.529 | 0.084 | 0.569 |
 | Random forest | 0.5965 | 0.539 | 0.085 | 0.581 |
 | Gradient boosting | 0.1617 | 0.574 | 0.085 | 0.599 |
+
+`results/operational_recall.csv` also has the false-alarm ratio at that threshold (false alarms over all warnings) and the Peirce skill score (recall minus false-alarm rate), the scores published RI guidance reports. Gradient boosting: false-alarm ratio 0.578, Peirce 0.489. Persistence: 0.593 and 0.330.
 
 ### Calibration (`07_calibration.py`)
 
@@ -226,9 +230,40 @@ Rolling-origin check, same cuts as `03_rolling.py`, boosting only. Training rows
 
 The other columns are in `results/env_rolling.csv`. Intervals are in `results/env_intervals.csv`. Onset rows are in `results/env_onset.csv`.
 
+### Real-time track estimates (`10_realtime.py`)
+
+Best tracks are reanalysed after each season. At warning time a forecaster has JTWC's operational estimate instead: the CARQ tau-0 lines of JTWC's a-decks, archived by the NCAR Tropical Cyclone Guidance Project. That archive has CARQ lines for every named West Pacific storm from 2021 on and none in 2020, so this check covers the 2021–2024 test seasons.
+
+For each test row the track features (`LAT`, `LON`, `USA_WIND`, `dw6`, `dw12`, `dw24`, `dlat6`, `dlon6`) are rebuilt from the estimates issued at that time and 6, 12 and 24 h earlier, each as it was issued then. `DIST2LAND` and `month` keep their best-track values. The label stays the best-track outcome, because that is what happened. The models are the headline fit (seasons through 2012, best tracks), and the same rows are scored both ways.
+
+1,177 of the 1,819 test rows in 2021–2024 have all four estimates (88 of 101 storms, 123 RI cases). The rest are mostly early rows of a storm, before JTWC's real-time track reaches 24 h back, so the subset leans toward later, stronger stages. Real-time and best-track wind differ on 51% of these rows (mean absolute gap 3.3 kt), and `dw24` differs on 63%.
+
+| Model | Best track: ROC-AUC | PR-AUC | Recall at 10% FPR | Real time: ROC-AUC | PR-AUC | Recall at 10% FPR |
+|---|---|---|---|---|---|---|
+| Persistence (24 h wind change) | 0.793 | 0.328 | 0.439 | 0.798 | 0.295 | 0.325 |
+| Logistic regression | 0.825 | 0.383 | 0.528 | 0.845 | 0.433 | 0.537 |
+| Random forest | 0.840 | 0.425 | 0.577 | 0.825 | 0.414 | 0.545 |
+| Gradient boosting | 0.851 | 0.455 | 0.569 | 0.852 | 0.442 | 0.561 |
+| Climatology (latitude, month, wind) | 0.778 | 0.331 | 0.366 | 0.775 | 0.326 | 0.366 |
+
+- Gradient boosting loses 0.013 PR-AUC and 0.008 recall on real-time inputs. The forest loses 0.011 and 0.032. Logistic regression gains. None of these gaps exclude zero in the storm bootstrap (`results/realtime_intervals.csv`); with 88 storms the intervals are wide (boosting PR-AUC -0.079 to 0.057).
+- Persistence loses the most recall (0.439 to 0.325, interval -0.277 to 0.036): its only input is the 24 h wind change, which is the feature real-time estimates revise most.
+- The three trained models still beat persistence on real-time inputs, by 0.21–0.24 recall at a 10% false-alarm rate.
+- By best-track wind band, boosting PR-AUC is 0.399 against 0.339 at 35–63 kt and 0.569 against 0.589 at 64–99 kt. Below 35 kt there are only 2 RI cases. All bands are in `results/realtime.csv`.
+
+So, on this subset, the headline is not an artefact of best-track cleaning, but the check is small (4 seasons, 88 storms) and leaves out each storm's first day.
+
+### How this compares with published RI guidance
+
+Published West Pacific RI guidance reports different scores on different cases, so the comparison below matches the score where it can and says where the cases differ.
+
+- **Detection and false alarms.** Knaff, Sampson and Strahl (2020) summarise the Atlantic and East Pacific statistical RI guidance for a 30 kt rise in 24 h as detecting 35–60% of RI cases with false-alarm ratios of 60–65% (Kaplan et al. 2015). At the threshold fixed on the training seasons, gradient boosting here detects 57.4% with a false-alarm ratio of 57.8% (`results/operational_recall.csv`). Those guidance numbers are for other basins, run on real-time inputs, so this is a sense of scale, not a like-for-like result.
+- **Brier skill against climatology.** RIPA, JTWC's operational RI aid built for the West Pacific (Knaff et al. 2018; Knaff, Sampson and Strahl 2020), reports dependent-sample Brier skill scores of about 10% to nearly 30% against climatological frequency for its RI thresholds, developed without storms that made landfall in the forecast period; its independent 2018–2019 skill, with and without landfalling cases, is shown only in figures. Against the training RI rate (7.1%), gradient boosting here has a Brier skill score of 0.228; isotonic-calibrated logistic regression and random forest have 0.193 and 0.224 (`results/calibration.csv`). The uncalibrated logistic regression and random forest are below zero because of their class weights.
+- **What differs.** RIPA and SHIPS-RII use environmental, satellite and ocean-heat predictors and real-time inputs, and were developed without landfalling cases. This project uses track history on best tracks (real-time only in the 2021–2024 check above) and keeps landfalling cases. No published number found uses the same rows, so none of these is a head-to-head ranking.
+
 ## Caveats
 
-- Best-track winds are revised after each storm, so the data is cleaner than what a forecaster sees in real time.
+- Best-track winds are revised after each storm, so the data is cleaner than what a forecaster sees in real time. On JTWC's real-time estimates for 2021–2024, boosting's PR-AUC moved from 0.455 to 0.442 and the gap's interval includes zero; that check covers 88 storms and leaves out each storm's first day (`10_realtime.py`).
 - The RI rate differs between the training and test seasons (7.1% against 9.8%), which shifts the PR-AUC floor.
 - Settings were chosen on 2009–2012. That block is also a rolling test block, and earlier rolling blocks are scored with a setting selected from later seasons. Gradient boosting's selected setting is the one already in use before the search, so the rolling numbers did not move. The forest's test scores are worse than its fixed-settings scores; the validation gain did not hold, and the settings were left as chosen.
 - SST, shear and humidity are analyses, not the fields a forecaster had in real time, and they cover 1982 onward at 1° (SST) and 2.5° (the reanalysis). Ocean heat content is not included. On the paired comparison, PR-AUC rises and the recall gain at a 10% false-alarm rate does not clear zero. A threshold fixed on the training seasons no longer holds that false-alarm rate once the fields are added. Details are in the environmental section above.
@@ -347,3 +382,11 @@ NOAA OISST v2.1: Huang, B., C. Liu, V. Banzon, E. Freeman, G. Graham, B. Hankins
 NCEP/NCAR Reanalysis 1: Kalnay, E., and Coauthors, 1996: The NCEP/NCAR 40-Year Reanalysis Project. *Bull. Amer. Meteor. Soc.*, **77**, 437–471.
 
 The environment files are West Pacific subsets from NOAA PSL THREDDS. They are US government analyses and are not committed.
+
+Real-time track estimates: JTWC a-decks (CARQ lines) from the NCAR Research Applications Laboratory Tropical Cyclone Guidance Project open a-deck archive, https://hurricanes.ral.ucar.edu/repository/data/adecks_open/. Not committed.
+
+Published RI guidance cited in the comparison:
+
+- Kaplan, J., and Coauthors, 2015: Evaluating environmental impacts on tropical cyclone rapid intensification predictability utilizing statistical models. *Wea. Forecasting*, **30**, 1374–1396, https://doi.org/10.1175/WAF-D-15-0032.1.
+- Knaff, J. A., C. R. Sampson, and K. D. Musgrave, 2018: An operational rapid intensification prediction aid for the western North Pacific. *Wea. Forecasting*, **33**, 799–811.
+- Knaff, J. A., C. R. Sampson, and B. R. Strahl, 2020: A tropical cyclone rapid intensification prediction aid for the Joint Typhoon Warning Center's areas of responsibility. *Wea. Forecasting*, **35**, https://doi.org/10.1175/WAF-D-19-0228.1.

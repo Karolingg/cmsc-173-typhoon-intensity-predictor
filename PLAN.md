@@ -17,6 +17,7 @@ IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/result
                                              \-> 06_operational.py -> results/operational_recall.csv
                                              \-> 07_calibration.py -> results/calibration.csv, figs/calibration.png
                                              \-> 08_environment.py -> data/samples_env.csv -> 09_env_models.py -> results/env_*.csv, figs/env_pr_curve.png
+                                             \-> 10_realtime.py (+ JTWC a-decks) -> results/realtime.csv, results/realtime_intervals.csv
 ```
 
 `common.py` is imported by `01_prep.py`, `02_models.py`, `03_rolling.py` and `04_errors.py`; `04_errors.py` also reuses the split and models from `02_models.py`; `01_prep.py` imports `FEATURES` from it.
@@ -34,6 +35,7 @@ IBTrACS CSV -> 01_prep.py -> data/samples.csv -> 02_models.py  -> results/result
 | `06_operational.py` | `data/samples.csv` | `results/operational_recall.csv` | 10% false-alarm threshold fixed on training folds, applied to the test seasons | Karl |
 | `07_calibration.py` | `data/samples.csv` | `results/calibration.csv`, `figs/calibration.png` | reliability curve and Brier score; isotonic map fit on 2009-2012 | Karl |
 | `08_environment.py` | `data/samples.csv`, OISST and NCEP/NCAR subsets | `data/samples_env.csv` | previous-day SST, 200-850 hPa shear, mid-level humidity, 500 km means; grids not committed | Karl |
+| `10_realtime.py` | `data/samples.csv`, IBTrACS ATCF ids, TCGP a-decks 2021-2024 | `results/realtime.csv`, `results/realtime_intervals.csv` | headline models scored on real-time CARQ track features and on best tracks, same rows; a-decks not committed | Karl |
 | `09_env_models.py` | `data/samples_env.csv` | `results/env_results.csv`, `results/env_onset.csv`, `results/env_rolling.csv`, `results/env_intervals.csv`, `results/env_operational.csv`, `figs/env_pr_curve.png` | track-only and track-plus-environment, both tuned on 2009-2012; does not rewrite `results.csv` | Karl |
 
 ## Steps
