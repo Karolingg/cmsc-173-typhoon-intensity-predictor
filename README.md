@@ -26,7 +26,7 @@ common.py          shared constants (FEATURES, TRAIN_END, SEED) and helpers
 08_environment.py  data/samples.csv -> data/samples_env.csv (downloads grids into data/env/)
 09_env_models.py   data/samples_env.csv -> results/env_results.csv and the other env tables, figs/env_pr_curve.png
 10_realtime.py     data/samples.csv + JTWC a-decks -> results/realtime.csv, results/realtime_intervals.csv
-11_case_study.py   data/samples.csv -> results/case_study.csv, figs/case_haiyan.png, figs/case_rai.png
+11_case_study.py   data/samples.csv -> results/case_study.csv, figs/case_haiyan.png/.gif, figs/case_rai.png/.gif
 data/              raw CSV, samples, environment grids and a-decks (git-ignored; regenerate with 01_prep.py, 08_environment.py and 10_realtime.py)
 results/           small CSV tables for the slides (committed)
 figs/              PNG figures for the slides (committed)
@@ -257,7 +257,7 @@ So, on this subset, the headline is not an artefact of best-track cleaning, but 
 
 ### Two Philippine landfalls (`11_case_study.py`)
 
-Two test-season storms, scored every 6 hours by the headline gradient boosting fit. A warning is a score at or above 0.144, the 10% false-alarm point on the whole 2013–2024 test set, so these warnings are the same ones behind the 0.599 recall. Times at 100 kt or more are outside the samples (DECISIONS.md 4) and show as gaps.
+Two test-season storms, scored every 6 hours by the headline gradient boosting fit. A warning is a score at or above 0.144, the 10% false-alarm point on the whole 2013–2024 test set, so these warnings are the same ones behind the 0.599 recall. Times at 100 kt or more are outside the samples (DECISIONS.md 4) and show as gaps. Each storm also has a GIF that reveals the same figure 6 hours at a time.
 
 | Storm | Rows | RI rows | RI rows warned | False alarms | First RI row warned |
 |---|---|---|---|---|---|

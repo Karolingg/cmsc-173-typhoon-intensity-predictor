@@ -1,11 +1,12 @@
 """Stage 11: case studies of two test-season typhoons that hit the Philippines.
 
 Reads:  data/samples.csv
-Writes: results/case_study.csv, figs/case_haiyan.png, figs/case_rai.png
+Writes: results/case_study.csv, figs/case_haiyan.png, figs/case_rai.png and a .gif of each
 
 Gradient boosting is fitted on 1945-2012 exactly as in 02_models.py. The warning threshold is the
 10% false-alarm point on the whole 2013-2024 test set, the same one behind the headline recall.
 Each figure shows one storm's wind and its RI score every 6 hours, and which RI moments were warned.
+Each GIF reveals the same figure 6 hours at a time, the order a forecaster would have seen it.
 """
 
 import importlib.util
@@ -14,6 +15,7 @@ from types import ModuleType
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
+from matplotlib.animation import FuncAnimation, PillowWriter
 import pandas as pd
 
 from common import FEATURES, load_samples, threshold_at_fpr
@@ -32,6 +34,9 @@ GRIDLINE = "#e7e7e7"
 AXIS_LINE = "#c2c2c2"
 SLOT = pd.Timedelta(hours=3)
 STEP = pd.Timedelta(hours=6)
+FRAME_MS = 500
+HOLD_FRAMES = 6
+GIF_DPI = 100
 
 
 def load_models_stage() -> ModuleType:
@@ -78,42 +83,42 @@ def plural(count: int, word: str) -> str:
     return f"{count} {word}" if count == 1 else f"{count} {word}s"
 
 
-def plot_case(storm: pd.DataFrame, title: str, threshold: float, path: Path) -> None:
-    """Wind on top, RI score below, on one time axis; shaded slots are RI moments.
+def draw_case(
+    wind_ax: plt.Axes, score_ax: plt.Axes, storm: pd.DataFrame, title: str, threshold: float, shown: int
+) -> None:
+    """Wind on top, RI score below, on one time axis, for the first `shown` rows; shaded slots are RI moments.
 
     Gaps are times outside the samples; for these two storms, winds of 100 kt or more (DECISIONS.md 4).
     """
-    storm = storm.reset_index(drop=True)
     times = pd.to_datetime(storm.ISO_TIME)
-    ri = storm.RI.eq(1).to_numpy()
-    warned = storm.warned.to_numpy()
-    gaps = [(times[i - 1], times[i]) for i in range(1, len(times)) if times[i] - times[i - 1] > STEP]
-    fig, (wind_ax, score_ax) = plt.subplots(
-        2, 1, figsize=(9, 6.5), sharex=True, gridspec_kw={"height_ratios": [1, 1.2]}
-    )
+    ri = storm.RI.eq(1).to_numpy()[:shown]
+    warned = storm.warned.to_numpy()[:shown]
+    visible = storm.iloc[:shown]
+    seen = times[:shown]
+    gaps = [(times[i - 1], times[i]) for i in range(1, shown) if times[i] - times[i - 1] > STEP]
 
     for ax in (wind_ax, score_ax):
-        for time in times[ri]:
+        for time in seen[ri]:
             ax.axvspan(time - SLOT, time + SLOT, color=RI_BAND, linewidth=0)
-        for start, end in gaps:
-            ax.axvspan(start + SLOT, end - SLOT, color=GAP_BAND, linewidth=0)
-    for start, end in gaps:
+        for gap_start, gap_end in gaps:
+            ax.axvspan(gap_start + SLOT, gap_end - SLOT, color=GAP_BAND, linewidth=0)
+    for gap_start, gap_end in gaps:
         wind_ax.text(
-            start + (end - start) / 2, 50, "100 kt or more:\nnot in samples", ha="center", va="top",
+            gap_start + (gap_end - gap_start) / 2, 50, "100 kt or more:\nnot in samples", ha="center", va="top",
             fontsize=9, color=INK_SECONDARY,
         )
 
-    wind_ax.plot(*with_gaps(times, storm.USA_WIND), marker="o", markersize=5, linewidth=2, color=INK_PRIMARY)
+    wind_ax.plot(*with_gaps(seen, visible.USA_WIND), marker="o", markersize=5, linewidth=2, color=INK_PRIMARY)
     wind_ax.set_ylabel("Max wind (kt)", color=INK_SECONDARY, fontsize=11)
     wind_ax.set_ylim(0, 110)
 
-    score_ax.plot(*with_gaps(times, storm.score), linewidth=2, color=BOOSTING_COLOR, label="Gradient boosting RI score")
+    score_ax.plot(*with_gaps(seen, visible.score), linewidth=2, color=BOOSTING_COLOR, label="Gradient boosting RI score")
     score_ax.scatter(
-        times[warned], storm.score[warned], s=90, color=BOOSTING_COLOR, edgecolor="white",
+        seen[warned], visible.score[warned], s=90, color=BOOSTING_COLOR, edgecolor="white",
         linewidth=1.5, zorder=3, label="Warning issued",
     )
     score_ax.scatter(
-        times[~warned], storm.score[~warned], s=70, facecolor="white", edgecolor=BOOSTING_COLOR,
+        seen[~warned], visible.score[~warned], s=70, facecolor="white", edgecolor=BOOSTING_COLOR,
         linewidth=2, zorder=3, label="No warning",
     )
     score_ax.axhline(threshold, linestyle="--", linewidth=1.5, color=INK_SECONDARY)
@@ -134,13 +139,48 @@ def plot_case(storm: pd.DataFrame, title: str, threshold: float, path: Path) -> 
 
     caught = int((ri & warned).sum())
     false_alarms = int((~ri & warned).sum())
+    so_far = "" if shown == len(storm) else " so far"
+    if ri.any():
+        status = f"warned at {caught} of {plural(int(ri.sum()), 'RI moment')}{so_far}"
+    else:
+        status = "no RI yet"
     wind_ax.set_title(
-        f"{title}: warned at {caught} of {int(ri.sum())} RI moments, {plural(false_alarms, 'false alarm')}",
-        color=INK_PRIMARY, loc="left", fontsize=13,
+        f"{title}: {status}, {plural(false_alarms, 'false alarm')}", color=INK_PRIMARY, loc="left", fontsize=13,
     )
+
+
+def case_axes() -> tuple[plt.Figure, plt.Axes, plt.Axes]:
+    fig, (wind_ax, score_ax) = plt.subplots(
+        2, 1, figsize=(9, 6.5), sharex=True, gridspec_kw={"height_ratios": [1, 1.2]}
+    )
+    return fig, wind_ax, score_ax
+
+
+def plot_case(storm: pd.DataFrame, title: str, threshold: float, path: Path) -> None:
+    fig, wind_ax, score_ax = case_axes()
+    draw_case(wind_ax, score_ax, storm, title, threshold, len(storm))
     fig.tight_layout()
     path.parent.mkdir(exist_ok=True)
     fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def animate_case(storm: pd.DataFrame, title: str, threshold: float, path: Path) -> None:
+    """Reveal the storm one 6-hourly row per frame, then hold the full figure."""
+    fig, wind_ax, score_ax = case_axes()
+    draw_case(wind_ax, score_ax, storm, title, threshold, len(storm))
+    fig.tight_layout()
+    xlim = wind_ax.get_xlim()
+
+    def frame(shown: int) -> None:
+        wind_ax.clear()
+        score_ax.clear()
+        draw_case(wind_ax, score_ax, storm, title, threshold, shown)
+        wind_ax.set_xlim(xlim)
+
+    frames = list(range(1, len(storm) + 1)) + [len(storm)] * HOLD_FRAMES
+    animation = FuncAnimation(fig, frame, frames=frames, interval=FRAME_MS)
+    animation.save(path, writer=PillowWriter(fps=1000 / FRAME_MS), dpi=GIF_DPI)
     plt.close(fig)
 
 
@@ -161,8 +201,10 @@ def main() -> None:
             f"{title}: {len(storm)} moments, RI {int(ri.sum())}, warned RI {int((ri & storm.warned).sum())}, "
             f"false alarms {int((~ri & storm.warned).sum())}, first RI moment warned {first_ri_warned}"
         )
+        storm = storm.reset_index(drop=True)
         plot_case(storm, title, threshold, path)
-        print(f"Saved {path}")
+        animate_case(storm, title, threshold, path.with_suffix(".gif"))
+        print(f"Saved {path} and {path.with_suffix('.gif')}")
 
 
 if __name__ == "__main__":
