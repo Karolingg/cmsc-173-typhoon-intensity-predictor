@@ -26,6 +26,7 @@ common.py          shared constants (FEATURES, TRAIN_END, SEED) and helpers
 08_environment.py  data/samples.csv -> data/samples_env.csv (downloads grids into data/env/)
 09_env_models.py   data/samples_env.csv -> results/env_results.csv and the other env tables, figs/env_pr_curve.png
 10_realtime.py     data/samples.csv + JTWC a-decks -> results/realtime.csv, results/realtime_intervals.csv
+11_case_study.py   data/samples.csv -> results/case_study.csv, figs/case_haiyan.png/.gif, figs/case_rai.png/.gif
 data/              raw CSV, samples, environment grids and a-decks (git-ignored; regenerate with 01_prep.py, 08_environment.py and 10_realtime.py)
 results/           small CSV tables for the slides (committed)
 figs/              PNG figures for the slides (committed)
@@ -58,6 +59,7 @@ python 07_calibration.py
 python 08_environment.py
 python 09_env_models.py
 python 10_realtime.py
+python 11_case_study.py
 ```
 
 `01_prep.py` downloads the IBTrACS file (about 115 MB) into `data/` on first run. It keeps seasons through 2024: `LAST_SEASON` pins the newest finalized season, so a later NOAA download cannot change `data/samples.csv` and the committed tables still match. `02_models.py` and `03_rolling.py` also write `results/results_fixed.csv` and `results/rolling_fixed.csv`, the same splits with the settings from before the 2009–2012 search. `python 02_models.py --search` rewrites `results/tuning.csv` from seasons through 2012 and does not score 2013–2024. The normal run uses the winners already stored in `TUNED_SETTINGS` and does not search again. `04_errors.py` writes no files; it prints the numbers in `docs/error_analysis.md`. `05_intervals.py` refits the same models and only resamples the test storms; a second run writes the same interval files. `06_operational.py` writes the recall at a threshold fixed on the training seasons; a second run matches the first. `07_calibration.py` writes the reliability figure; a second run matches the first. `08_environment.py` downloads West Pacific subsets of daily OISST and 6-hourly NCEP/NCAR Reanalysis (302 files) into `data/env/` on first run and reuses them. It writes `data/samples_env.csv`. The grids and that CSV are git-ignored. `09_env_models.py` writes the environmental comparison (`results/env_results.csv`, `results/env_onset.csv`, `results/env_rolling.csv`, `results/env_intervals.csv`, `results/env_operational.csv`, `figs/env_pr_curve.png`). `python 09_env_models.py --search` rewrites `results/env_tuning.csv` from seasons through 2012 and does not score 2013–2024. The normal run uses the winners stored in `CHOSEN` and does not search again. A second run writes the same files. Neither script changes `results/results.csv`. The download needs `scipy` and `certifi`, both pinned in `requirements.txt`. `10_realtime.py` downloads the 2021-2024 West Pacific a-decks (about 100 small text files) into `data/adecks/` on first run and reuses them; a second run writes the same files.
@@ -252,6 +254,20 @@ For each test row the track features (`LAT`, `LON`, `USA_WIND`, `dw6`, `dw12`, `
 - By best-track wind band, boosting PR-AUC is 0.399 against 0.339 at 35–63 kt and 0.569 against 0.589 at 64–99 kt. Below 35 kt there are only 2 RI cases. All bands are in `results/realtime.csv`.
 
 So, on this subset, the headline is not an artefact of best-track cleaning, but the check is small (4 seasons, 88 storms) and leaves out each storm's first day.
+
+### Two Philippine landfalls (`11_case_study.py`)
+
+Two test-season storms, scored every 6 hours by the headline gradient boosting fit. A warning is a score at or above 0.144, the 10% false-alarm point on the whole 2013–2024 test set, so these warnings are the same ones behind the 0.599 recall. Times at 100 kt or more are outside the samples (DECISIONS.md 4) and show as gaps. Each storm also has a GIF that reveals the same figure 6 hours at a time.
+
+| Storm | Rows | RI rows | RI rows warned | False alarms | First RI row warned |
+|---|---|---|---|---|---|
+| Haiyan (Yolanda), 2013 | 13 | 7 | 5 | 0 | No |
+| Rai (Odette), 2021 | 22 | 8 | 1 | 1 | No |
+
+- Haiyan: the first two RI rows, at 35–40 kt with `dw24` of 15 kt, score 0.09 and 0.14. From 12:00 UTC on 4 November, at 45 kt, every RI row is warned, with scores up to 0.55.
+- Rai: from 14 to 15 December it gained 20–25 kt a day with scores of 0.10–0.13, just under the threshold, and only the last RI row before 100 kt, with `dw24` at 30 kt, is warned. Its second RI spell, on 17 December after crossing the Philippines, has a 24 h loss of 20–50 kt and two of its three rows are within 40 km of land, so the score stays under 0.05.
+
+Both storms show the limit in `docs/error_analysis.md`: the model confirms RI that is already under way and misses its onset, and it has nothing to go on when a storm re-intensifies after weakening over land. The per-row scores are in `results/case_study.csv`.
 
 ### How this compares with published RI guidance
 
