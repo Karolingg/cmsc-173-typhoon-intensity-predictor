@@ -194,8 +194,16 @@ def main() -> None:
         print(f"{name}: calibration shifts holdout ranking by {', '.join(shifts)}; Brier {raw_metrics['brier']:.3f} -> {cal_metrics['brier']:.3f}")
 
     metrics = pd.DataFrame(metric_rows)
+    train_rate = float(train.RI.mean())
+    reference = brier_score_loss(y_test, np.full(len(y_test), train_rate))
+    metrics["brier_skill"] = 1 - metrics.brier / reference
+    print(
+        f"Brier skill reference: the training RI rate {train_rate:.4f} on every test row, "
+        f"Brier {reference:.4f}"
+    )
     bins = pd.DataFrame(bin_rows)
-    write_rounded(metrics, METRICS_PATH, ("roc_auc", "pr_auc", "recall_at_10fpr", "brier"))
+    metric_columns = ("roc_auc", "pr_auc", "recall_at_10fpr", "brier", "brier_skill")
+    write_rounded(metrics, METRICS_PATH, metric_columns)
     write_rounded(bins, BINS_PATH, ("lo", "hi", "mean_predicted", "observed_rate"))
     plot_reliability(bins, metrics, models_stage)
     print(f"Saved {METRICS_PATH}")

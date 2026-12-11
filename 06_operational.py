@@ -7,6 +7,9 @@ results.csv recall_at_10fpr picks its threshold on the test seasons, which is th
 comparison of models but a slightly optimistic statement of what a warning system would
 catch. Here the threshold is chosen on out-of-fold training scores, then applied unchanged
 to 2013-2024. The comparison metric is left as it is.
+
+The false-alarm ratio (false alarms over all warnings) and the Peirce skill score (recall
+minus false-alarm rate) at that threshold are the scores published RI guidance reports.
 """
 
 import importlib.util
@@ -39,6 +42,11 @@ def rates_at_threshold(y_true: np.ndarray, scores: np.ndarray, threshold: float)
     recall = float(called[positive].mean())
     false_alarm = float(called[~positive].mean())
     return recall, false_alarm
+
+
+def false_alarm_ratio(y_true: np.ndarray, scores: np.ndarray, threshold: float) -> float:
+    called = np.asarray(scores) >= threshold
+    return float((np.asarray(y_true)[called] == 0).mean())
 
 
 def out_of_fold_scores(train: pd.DataFrame, name: str, models_stage: ModuleType) -> np.ndarray:
@@ -85,6 +93,7 @@ def main() -> None:
         train_recall, train_fpr = rates_at_threshold(train.RI.to_numpy(), train_scores, threshold)
         held_out = test_scores(train, test, name, models_stage)
         test_recall, test_fpr = rates_at_threshold(test.RI.to_numpy(), held_out, threshold)
+        test_far = false_alarm_ratio(test.RI.to_numpy(), held_out, threshold)
         comparison = recall_at_fpr(test.RI.to_numpy(), held_out, models_stage.MAX_FPR)
         expected = float(headline.loc[name, "recall_at_10fpr"])
         if float(pd.Series([comparison]).round(3).iloc[0]) != expected:
@@ -99,17 +108,22 @@ def main() -> None:
                 "train_fpr": train_fpr,
                 "test_recall": test_recall,
                 "test_fpr": test_fpr,
+                "test_far": test_far,
+                "test_peirce": test_recall - test_fpr,
                 "recall_at_10fpr": comparison,
             }
         )
         print(
             f"  threshold {threshold:.4f}; train FPR {train_fpr:.3f}, recall {train_recall:.3f}; "
-            f"test FPR {test_fpr:.3f}, recall {test_recall:.3f} "
+            f"test FPR {test_fpr:.3f}, recall {test_recall:.3f}, false-alarm ratio {test_far:.3f} "
             f"(comparison recall_at_10fpr {comparison:.3f})"
         )
 
     table = pd.DataFrame(rows)
-    for column in ("train_recall", "train_fpr", "test_recall", "test_fpr", "recall_at_10fpr"):
+    for column in (
+        "train_recall", "train_fpr", "test_recall", "test_fpr",
+        "test_far", "test_peirce", "recall_at_10fpr",
+    ):
         table[column] = table[column].map(lambda value: f"{value:.3f}")
     table["threshold"] = table["threshold"].map(lambda value: f"{value:.4f}")
     RESULTS_PATH.parent.mkdir(exist_ok=True)
